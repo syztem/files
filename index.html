@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>blender-lab — machined gyroscope core</title>
+<style>
+  html, body { margin:0; height:100%; background:#0b0d10; overflow:hidden; font-family:ui-monospace,Menlo,Consolas,monospace; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; }
+  .hud { position:fixed; top:14px; left:14px; color:#e8e4d8; background:rgba(12,14,17,.72); border:1px solid rgba(232,228,216,.18); border-radius:10px; padding:12px 14px; font-size:11px; line-height:1.65; letter-spacing:.04em; backdrop-filter:blur(6px); pointer-events:none; max-width:290px; }
+  .hud h1 { margin:0 0 6px; font-size:12px; font-weight:600; letter-spacing:.18em; color:#c9a86a; text-transform:uppercase; }
+  .hud .row { display:flex; justify-content:space-between; gap:18px; }
+  .hud .k { color:#8b8f96; }
+  .hud .v { color:#f0ede4; }
+  .hud .ok { color:#7fd08a; }
+  .controls { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); display:flex; gap:8px; }
+  .controls button { font:inherit; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:#e8e4d8; background:rgba(20,23,28,.85); border:1px solid rgba(232,228,216,.22); border-radius:8px; padding:8px 14px; cursor:pointer; transition:all .15s; }
+  .controls button:hover { border-color:#c9a86a; color:#c9a86a; }
+  .controls button.on { background:#c9a86a; color:#16130c; border-color:#c9a86a; }
+  .badge { position:fixed; top:14px; right:14px; color:#8b8f96; font-size:10px; letter-spacing:.14em; text-transform:uppercase; background:rgba(12,14,17,.6); padding:6px 10px; border-radius:8px; border:1px solid rgba(232,228,216,.12); }
+</style>
+<script type="importmap">
+{"imports":{
+  "three": "./assets/vendor/three/build/three.webgpu.js",
+  "three/addons/": "./assets/vendor/controls/"
+}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud">
+  <h1>Gyroscope Core</h1>
+  <div class="row"><span class="k">asset</span><span class="v">hero.glb</span></div>
+  <div class="row"><span class="k">source</span><span class="v">Blender 5.2 · CPU</span></div>
+  <div class="row"><span class="k">triangles</span><span class="v" id="tri">—</span></div>
+  <div class="row"><span class="k">materials</span><span class="v" id="mats">—</span></div>
+  <div class="row"><span class="k">fps</span><span class="v" id="fps">—</span></div>
+  <div class="row"><span class="k">renderer</span><span class="v ok" id="backend">WebGPU</span></div>
+  <div class="row"><span class="k">mode</span><span class="v" id="mode">turntable</span></div>
+</div>
+<div class="badge">blender-lab · three r186</div>
+<div class="controls">
+  <button id="btn-wire">Wireframe</button>
+  <button id="btn-explode">Exploded</button>
+  <button id="btn-spin" class="on">Turntable</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/OrbitControls.js';
+import { GLTFLoader } from './assets/vendor/controls/GLTFLoader.js';
+import { RoomEnvironment } from './assets/vendor/controls/RoomEnvironment.js';
+
+const app = document.getElementById('app');
+const renderer = new THREE.WebGPURenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d10);
+scene.fog = new THREE.Fog(0x0b0d10, 14, 30);
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(5.4, 3.1, 6.4);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 3.5;
+controls.maxDistance = 16;
+controls.maxPolarAngle = Math.PI * 0.55;
+
+// studio 3-point lighting
+const key = new THREE.DirectionalLight(0xfff2e0, 3.2); key.position.set(5, 7, 4); scene.add(key);
+const fill = new THREE.DirectionalLight(0xbcd0ff, 1.1); fill.position.set(-6, 2.5, 3); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffd9a8, 2.4); rim.position.set(-2, 4, -6); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0x30363f, 0x0a0a0c, 0.7));
+
+// floor disc
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(9, 64),
+  new THREE.MeshStandardMaterial({ color: 0x14171b, roughness: 0.9, metalness: 0.1 })
+);
+floor.rotation.x = -Math.PI / 2; floor.position.y = -2.35; scene.add(floor);
+
+// explode state
+let exploded = false, wireframe = false, spinning = true;
+const parts = [];
+const basePos = new Map();
+
+async function load() {
+  const loader = new GLTFLoader();
+  const gltf = await loader.loadAsync('./hero.glb');
+  const root = gltf.scene;
+  let tri = 0; const mats = new Set();
+  root.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      const g = o.geometry;
+      tri += (g.index ? g.index.count : g.attributes.position.count) / 3;
+      const m = o.material; if (m) mats.add(m);
+      parts.push(o);
+      basePos.set(o, o.position.clone());
+    }
+  });
+  scene.add(root);
+  document.getElementById('tri').textContent = Math.round(tri).toLocaleString();
+  document.getElementById('mats').textContent = mats.size;
+  applyExplode();
+}
+
+function applyExplode() {
+  for (const o of parts) {
+    const base = basePos.get(o);
+    if (!base) continue;
+    const dir = base.clone(); dir.y *= 0.6;
+    if (dir.lengthSq() < 1e-6) dir.set(0, 1, 0);
+    dir.normalize();
+    const dist = exploded ? 0.9 : 0;
+    o.position.copy(base).addScaledVector(dir, dist);
+  }
+}
+
+function applyWire() {
+  for (const o of parts) {
+    if (o.material) o.material.wireframe = wireframe;
+  }
+}
+
+document.getElementById('btn-wire').addEventListener('click', e => { wireframe = !wireframe; e.target.classList.toggle('on', wireframe); applyWire(); });
+document.getElementById('btn-explode').addEventListener('click', e => { exploded = !exploded; e.target.classList.toggle('on', exploded); applyExplode(); });
+document.getElementById('btn-spin').addEventListener('click', e => { spinning = !spinning; e.target.classList.toggle('on', spinning); document.getElementById('mode').textContent = spinning ? 'turntable' : 'free'; });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+let last = performance.now(), frames = 0, fps = 0;
+async function tick() {
+  await renderer.init();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.55;
+  await load();
+  const loop = () => {
+    requestAnimationFrame(loop);
+    const now = performance.now();
+    frames++;
+    if (now - last >= 500) { fps = Math.round(frames * 1000 / (now - last)); frames = 0; last = now; document.getElementById('fps').textContent = fps; }
+    if (spinning) { controls.autoRotate = true; controls.autoRotateSpeed = 1.4; } else controls.autoRotate = false;
+    controls.update();
+    renderer.render(scene, camera);
+  };
+  loop();
+}
+tick();
+</script>
+</body>
+</html>
