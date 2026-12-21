@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebGPU Curl-Flow Particle Attractor</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #06080f;
+    color: #e2e8f0;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .hud {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    width: 288px;
+    max-width: calc(100vw - 28px);
+    background: rgba(9, 13, 24, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+    z-index: 10;
+  }
+  .hud-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .hud-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+  .badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(45, 212, 191, 0.16);
+    color: #5eead4;
+    border: 1px solid rgba(45, 212, 191, 0.35);
+  }
+  .badge.fallback {
+    background: rgba(251, 191, 36, 0.16);
+    color: #fde68a;
+    border-color: rgba(251, 191, 36, 0.35);
+  }
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.74rem;
+    color: #94a3b8;
+    padding: 7px 10px;
+    background: rgba(15, 23, 42, 0.7);
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  .stats strong { color: #f8fafc; }
+  .control {
+    margin-bottom: 10px;
+  }
+  .control-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: #cbd5e1;
+    margin-bottom: 4px;
+  }
+  .control-row span:last-child {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #5eead4;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #2dd4bf;
+    cursor: pointer;
+    margin: 0;
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  button {
+    appearance: none;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(30, 41, 59, 0.8);
+    color: #e2e8f0;
+    border-radius: 9px;
+    padding: 6px 8px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  button:hover {
+    background: rgba(51, 65, 85, 0.95);
+    border-color: #2dd4bf;
+  }
+  .hint {
+    margin: 10px 0 0;
+    font-size: 0.72rem;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+  .status-banner {
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+    color: #94a3b8;
+    background: rgba(9, 13, 24, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    padding: 6px 10px;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="gpu-canvas"></canvas>
+
+<aside class="hud" aria-label="Simulation controls">
+  <div class="hud-head">
+    <h1 class="hud-title">Curl-Flow Attractor</h1>
+    <span class="badge" id="backend-badge">INIT</span>
+  </div>
+  <div class="stats">
+    <span>FPS <strong id="fps-val">--</strong></span>
+    <span>PARTICLES <strong id="count-val">--</strong></span>
+  </div>
+
+  <div class="control">
+    <div class="control-row"><span>Attractor Pull</span><span id="val-pull">1.45</span></div>
+    <input type="range" id="ctrl-pull" min="0.2" max="3.5" step="0.05" value="1.45">
+  </div>
+  <div class="control">
+    <div class="control-row"><span>Curl Turbulence</span><span id="val-curl">1.30</span></div>
+    <input type="range" id="ctrl-curl" min="0.0" max="3.5" step="0.05" value="1.30">
+  </div>
+  <div class="control">
+    <div class="control-row"><span>Drag / Damping</span><span id="val-drag">0.985</span></div>
+    <input type="range" id="ctrl-drag" min="0.930" max="0.996" step="0.001" value="0.985">
+  </div>
+  <div class="control">
+    <div class="control-row"><span>Trail Persistence</span><span id="val-trail">0.92</span></div>
+    <input type="range" id="ctrl-trail" min="0.72" max="0.98" step="0.01" value="0.92">
+  </div>
+
+  <div class="btn-row">
+    <button id="btn-palette" type="button">Palette</button>
+    <button id="btn-burst" type="button">Burst</button>
+    <button id="btn-pause" type="button">Pause</button>
+  </div>
+  <p class="hint">Move pointer to attract particles. Hold click / touch to swirl-repel.</p>
+</aside>
+
+<div class="status-banner" id="status-banner">Starting GPU pipeline...</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("gpu-canvas");
+  const badgeEl = document.getElementById("backend-badge");
+  const fpsEl = document.getElementById("fps-val");
+  const countEl = document.getElementById("count-val");
+  const statusEl = document.getElementById("status-banner");
+
+  const params = {
+    pull: 1.45,
+    curl: 1.30,
+    drag: 0.985,
+    trail: 0.92,
+    palette: 0,
+    paused: false,
+    pointerX: 0,
+    pointerY: 0,
+    pointerDown: 0,
+    pointerActive: 0,
+    burstPending: false,
+  };
+
+  function bindRange(id, valId, key, digits) {
+    const el = document.getElementById(id);
+    const out = document.getElementById(valId);
+    el.addEventListener("input", () => {
+      params[key] = parseFloat(el.value);
+      out.textContent = params[key].toFixed(digits);
+    });
+  }
+  bindRange("ctrl-pull", "val-pull", "pull", 2);
+  bindRange("ctrl-curl", "val-curl", "curl", 2);
+  bindRange("ctrl-drag", "val-drag", "drag", 3);
+  bindRange("ctrl-trail", "val-trail", "trail", 2);
+
+  document.getElementById("btn-palette").addEventListener("click", () => {
+    params.palette = (params.palette + 1) % 3;
+  });
+  document.getElementById("btn-burst").addEventListener("click", () => {
+    params.burstPending = true;
+  });
+  const pauseBtn = document.getElementById("btn-pause");
+  pauseBtn.addEventListener("click", () => {
+    params.paused = !params.paused;
+    pauseBtn.textContent = params.paused ? "Resume" : "Pause";
+  });
+
+  function updatePointer(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ny = -(((clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
+    params.pointerX = nx;
+    params.pointerY = ny;
+    params.pointerActive = 1;
+  }
+  canvas.addEventListener("pointermove", (e) => updatePointer(e.clientX, e.clientY));
+  canvas.addEventListener("pointerdown", (e) => {
+    updatePointer(e.clientX, e.clientY);
+    params.pointerDown = 1;
+  });
+  window.addEventListener("pointerup", () => { params.pointerDown = 0; });
+  canvas.addEventListener("pointerleave", () => {
+    params.pointerDown = 0;
+    params.pointerActive = 0;
+  });
+
+  let frames = 0;
+  let lastFpsTick = performance.now();
+  function tickFps(now) {
+    frames++;
+    if (now - lastFpsTick >= 400) {
+      const fps = Math.round((frames * 1000) / (now - lastFpsTick));
+      fpsEl.textContent = String(fps);
+      frames = 0;
+      lastFpsTick = now;
+    }
+  }
+
+  function makeInitialParticles(count) {
+    const data = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.08 + Math.sqrt(Math.random()) * 0.78;
+      data[i * 4 + 0] = Math.cos(a) * r;
+      data[i * 4 + 1] = Math.sin(a) * r;
+      data[i * 4 + 2] = -Math.sin(a) * 0.25;
+      data[i * 4 + 3] = Math.cos(a) * 0.25;
+    }
+    return data;
+  }
+
+  // =========================================================================
+  // PATH 1: NATIVE WEBGPU (WGSL COMPUTE + ADDITIVE INSTANCED RENDER)
+  // =========================================================================
+  async function startWebGPU() {
+    if (!navigator.gpu) return false;
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    if (!adapter) return false;
+    const device = await adapter.requestDevice();
+    const ctx = canvas.getContext("webgpu");
+    if (!ctx) return false;
+
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    const NUM_PARTICLES = 65536;
+    countEl.textContent = NUM_PARTICLES.toLocaleString();
+    badgeEl.textContent = "WebGPU WGSL";
+    badgeEl.classList.remove("fallback");
+    statusEl.textContent = "WebGPU compute shader · 65,536 particles";
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(2, Math.floor(window.innerWidth * dpr));
+      canvas.height = Math.max(2, Math.floor(window.innerHeight * dpr));
+      ctx.configure({ device, format, alphaMode: "opaque" });
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    const initData = makeInitialParticles(NUM_PARTICLES);
+    const particleBuffer = device.createBuffer({
+      size: initData.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(particleBuffer, 0, initData);
+
+    // Uniform buffer: 12 f32s (48 bytes)
+    // [time, dt, pointerX, pointerY, pull, curl, drag, trail, aspect, pointerDown, palette, burst]
+    const uniformData = new Float32Array(12);
+    const uniformBuffer = device.createBuffer({
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
+    const computeWGSL = /* wgsl */`
+      struct SimParams {
+        time: f32,
+        dt: f32,
+        pointerX: f32,
+        pointerY: f32,
+        pull: f32,
+        curl: f32,
+        drag: f32,
+        trail: f32,
+        aspect: f32,
+        pointerDown: f32,
+        palette: f32,
+        burst: f32,
+      };
+      struct Particle {
+        pos: vec2<f32>,
+        vel: vec2<f32>,
+      };
+
+      @group(0) @binding(0) var<uniform> u: SimParams;
+      @group(0) @binding(1) var<storage, read_write> particles: array<Particle>;
+
+      fn curlField(p: vec2<f32>, t: f32) -> vec2<f32> {
+        let s1 = sin(p.y * 3.1 + t * 0.85) + cos(p.x * 2.4 - t * 0.6);
+        let s2 = cos(p.x * 3.3 + t * 0.72) - sin(p.y * 2.7 + t * 0.5);
+        let swirl = vec2<f32>(-p.y, p.x) * 0.55;
+        return vec2<f32>(s1, s2) * 0.48 + swirl;
+      }
+
+      @compute @workgroup_size(128)
+      fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+        let idx = id.x;
+        if (idx >= arrayLength(&particles)) { return; }
+
+        var p = particles[idx];
+        var target = vec2<f32>(u.pointerX, u.pointerY);
+        if (u.pointerX == 0.0 && u.pointerY == 0.0) {
+          target = vec2<f32>(cos(u.time * 0.65) * 0.38, sin(u.time * 0.92) * 0.32);
+        }
+
+        // Aspect-corrected vector toward attractor
+        var diff = target - p.pos;
+        diff.x = diff.x * u.aspect;
+        let dist2 = dot(diff, diff) + 0.025;
+        let invDist = inverseSqrt(dist2);
+        let dir = diff * invDist;
+
+        // Click repels + spins; hover/auto attracts
+        let signForce = select(1.0, -1.75, u.pointerDown > 0.5);
+        var acc = dir * (u.pull * signForce / (0.28 + dist2 * 1.4));
+        acc += vec2<f32>(-dir.y, dir.x) * (0.45 * u.pull * invDist * 0.35);
+        acc += curlField(p.pos * 1.5, u.time) * u.curl;
+
+        if (u.burst > 0.5) {
+          let rdir = normalize(p.pos + vec2<f32>(0.0001, -0.0001));
+          p.vel += rdir * 1.9 + vec2<f32>(-rdir.y, rdir.x) * 0.9;
+        }
+
+        // Unscale x acceleration back into NDC
+        acc.x = acc.x / max(u.aspect, 0.25);
+
+        p.vel = (p.vel + acc * u.dt) * u.drag;
+        let maxSpeed = 2.6;
+        let sp = length(p.vel);
+        if (sp > maxSpeed) {
+          p.vel = p.vel * (maxSpeed / sp);
+        }
+        p.pos = p.pos + p.vel * u.dt;
+
+        // Soft wrap / bounce at edges
+        if (p.pos.x > 1.05) { p.pos.x = -1.04; }
+        if (p.pos.x < -1.05) { p.pos.x = 1.04; }
+        if (p.pos.y > 1.05) { p.pos.y = -1.04; }
+        if (p.pos.y < -1.05) { p.pos.y = 1.04; }
+
+        particles[idx] = p;
+      }
+    `;
+
+    const fadeWGSL = /* wgsl */`
+      struct SimParams {
+        time: f32, dt: f32, pointerX: f32, pointerY: f32,
+        pull: f32, curl: f32, drag: f32, trail: f32,
+        aspect: f32, pointerDown: f32, palette: f32, burst: f32,
+      };
+      @group(0) @binding(0) var<uniform> u: SimParams;
+
+      @vertex
+      fn vs(@builtin(vertex_index) vid: u32) -> @builtin(position) vec4<f32> {
+        var pos = array<vec2<f32>, 3>(
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>(3.0, -1.0),
+          vec2<f32>(-1.0, 3.0)
+        );
+        return vec4<f32>(pos[vid], 0.0, 1.0);
+      }
+
+      @fragment
+      fn fs() -> @location(0) vec4<f32> {
+        let fadeAlpha = clamp(1.0 - u.trail, 0.02, 0.35);
+        return vec4<f32>(0.024, 0.032, 0.06, fadeAlpha);
+      }
+    `;
+
+    const renderWGSL = /* wgsl */`
+      struct SimParams {
+        time: f32, dt: f32, pointerX: f32, pointerY: f32,
+        pull: f32, curl: f32, drag: f32, trail: f32,
+        aspect: f32, pointerDown: f32, palette: f32, burst: f32,
+      };
+      @group(0) @binding(0) var<uniform> u: SimParams;
+
+      struct VSOut {
+        @builtin(position) position: vec4<f32>,
+        @location(0) color: vec3<f32>,
+      };
+
+      fn paletteColor(t: f32, mode: f32) -> vec3<f32> {
+        let k = clamp(t, 0.0, 1.0);
+        if (mode < 0.5) {
+          // Teal -> Cyan -> Warm Amber
+          let a = vec3<f32>(0.05, 0.35, 0.72);
+          let b = vec3<f32>(0.18, 0.88, 0.78);
+          let c = vec3<f32>(1.00, 0.65, 0.24);
+          return select(mix(b, c, (k - 0.5) * 2.0), mix(a, b, k * 2.0), k < 0.5);
+        } else if (mode < 1.5) {
+          // Violet -> Magenta -> Coral
+          let a = vec3<f32>(0.22, 0.14, 0.78);
+          let b = vec3<f32>(0.88, 0.25, 0.68);
+          let c = vec3<f32>(1.00, 0.82, 0.45);
+          return select(mix(b, c, (k - 0.5) * 2.0), mix(a, b, k * 2.0), k < 0.5);
+        } else {
+          // Emerald -> Gold -> White-Hot
+          let a = vec3<f32>(0.04, 0.48, 0.38);
+          let b = vec3<f32>(0.45, 0.94, 0.52);
+          let c = vec3<f32>(0.98, 0.96, 0.78);
+          return select(mix(b, c, (k - 0.5) * 2.0), mix(a, b, k * 2.0), k < 0.5);
+        }
+      }
+
+      @vertex
+      fn vs(
+        @builtin(vertex_index) vid: u32,
+        @location(0) pos: vec2<f32>,
+        @location(1) vel: vec2<f32>
+      ) -> VSOut {
+        var quad = array<vec2<f32>, 6>(
+          vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
+          vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0)
+        );
+        let speed = length(vel);
+        let px = 0.0028 + min(speed, 1.8) * 0.0014;
+        var offset = quad[vid] * px;
+        offset.x = offset.x / max(u.aspect, 0.25);
+
+        var out: VSOut;
+        out.position = vec4<f32>(pos + offset, 0.0, 1.0);
+        out.color = paletteColor(speed * 0.72, u.palette);
+        return out;
+      }
+
+      @fragment
+      fn fs(in: VSOut) -> @location(0) vec4<f32> {
+        return vec4<f32>(in.color * 0.48, 1.0);
+      }
+    `;
+
+    const computePipeline = device.createComputePipeline({
+      layout: "auto",
+      compute: { module: device.createShaderModule({ code: computeWGSL }), entryPoint: "main" },
+    });
+    const computeBindGroup = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuffer } },
+        { binding: 1, resource: { buffer: particleBuffer } },
+      ],
+    });
+
+    const fadePipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: device.createShaderModule({ code: fadeWGSL }), entryPoint: "vs" },
+      fragment: {
+        module: device.createShaderModule({ code: fadeWGSL }),
+        entryPoint: "fs",
+        targets: [{
+          format,
+          blend: {
+            color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
+            alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+          },
+        }],
+      },
+      primitive: { topology: "triangle-list" },
+    });
+    const fadeBindGroup = device.createBindGroup({
+      layout: fadePipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
+    });
+
+    const renderPipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: {
+        module: device.createShaderModule({ code: renderWGSL }),
+        entryPoint: "vs",
+        buffers: [{
+          arrayStride: 16,
+          stepMode: "instance",
+          attributes: [
+            { shaderLocation: 0, offset: 0, format: "float32x2" },
+            { shaderLocation: 1, offset: 8, format: "float32x2" },
+          ],
+        }],
+      },
+      fragment: {
+        module: device.createShaderModule({ code: renderWGSL }),
+        entryPoint: "fs",
+        targets: [{
+          format,
+          blend: {
+            color: { srcFactor: "one", dstFactor: "one", operation: "add" },
+            alpha: { srcFactor: "one", dstFactor: "one", operation: "add" },
+          },
+        }],
+      },
+      primitive: { topology: "triangle-list" },
+    });
+    const renderBindGroup = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
+    });
+
+    // Offscreen persistent trail texture so fade trails work cleanly across frames
+    let trailTex = null;
+    function ensureTrailTexture() {
+      if (trailTex && trailTex.width === canvas.width && trailTex.height === canvas.height) return;
+      if (trailTex) trailTex.destroy();
+      trailTex = device.createTexture({
+        size: [canvas.width, canvas.height],
+        format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      });
+    }
+    ensureTrailTexture();
+
+    let prev = performance.now();
+    let simTime = 0;
+
+    function frame(now) {
+      tickFps(now);
+      const dt = Math.min(0.033, Math.max(0.001, (now - prev) / 1000));
+      prev = now;
+      if (!params.paused) simTime += dt;
+
+      ensureTrailTexture();
+
+      uniformData[0] = simTime;
+      uniformData[1] = params.paused ? 0.0 : dt;
+      uniformData[2] = params.pointerActive ? params.pointerX : 0.0;
+      uniformData[3] = params.pointerActive ? params.pointerY : 0.0;
+      uniformData[4] = params.pull;
+      uniformData[5] = params.curl;
+      uniformData[6] = params.drag;
+      uniformData[7] = params.trail;
+      uniformData[8] = canvas.width / Math.max(1, canvas.height);
+      uniformData[9] = params.pointerDown;
+      uniformData[10] = params.palette;
+      uniformData[11] = params.burstPending ? 1.0 : 0.0;
+      params.burstPending = false;
+      device.queue.writeBuffer(uniformBuffer, 0, uniformData);
+
+      const encoder = device.createCommandEncoder();
+
+      if (!params.paused) {
+        const cpass = encoder.beginComputePass();
+        cpass.setPipeline(computePipeline);
+        cpass.setBindGroup(0, computeBindGroup);
+        cpass.dispatchWorkgroups(Math.ceil(NUM_PARTICLES / 128));
+        cpass.end();
+      }
+
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view: trailTex.createView(),
+          loadOp: "load",
+          storeOp: "store",
+        }],
+      });
+      rpass.setPipeline(fadePipeline);
+      rpass.setBindGroup(0, fadeBindGroup);
+      rpass.draw(3);
+
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, renderBindGroup);
+      rpass.setVertexBuffer(0, particleBuffer);
+      rpass.draw(6, NUM_PARTICLES);
+      rpass.end();
+
+      const swapTex = ctx.getCurrentTexture();
+      encoder.copyTextureToTexture(
+        { texture: trailTex },
+        { texture: swapTex },
+        [canvas.width, canvas.height]
+      );
+
+      device.queue.submit([encoder.finish()]);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    return true;
+  }
+
+  // =========================================================================
+  // PATH 2: GRACEFUL WEBGL2 FALLBACK (INSTANCED / POINT-SPRITE GPU RENDER)
+  // =========================================================================
+  function startWebGL2Fallback() {
+    const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true, antialias: false });
+    if (!gl) return startCanvas2DFallback();
+
+    const NUM_PARTICLES = 18000;
+    countEl.textContent = NUM_PARTICLES.toLocaleString();
+    badgeEl.textContent = "WebGL2 Fallback";
+    badgeEl.classList.add("fallback");
+    statusEl.textContent = "WebGPU unavailable · Running WebGL2 fallback";
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(2, Math.floor(window.innerWidth * dpr));
+      canvas.height = Math.max(2, Math.floor(window.innerHeight * dpr));
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0.024, 0.032, 0.06, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    function compile(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(sh) || "Shader compile error");
+      }
+      return sh;
+    }
+    function link(vsSrc, fsSrc) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(p) || "Program link error");
+      }
+      return p;
+    }
+
+    const fadeProg = link(
+      `#version 300 es
+       void main() {
+         vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+         gl_Position = vec4(p, 0.0, 1.0);
+       }`,
+      `#version 300 es
+       precision mediump float;
+       uniform float uAlpha;
+       out vec4 oCol;
+       void main() { oCol = vec4(0.024, 0.032, 0.06, uAlpha); }`
+    );
+
+    const partProg = link(
+      `#version 300 es
+       layout(location=0) in vec2 aPos;
+       layout(location=1) in vec2 aVel;
+       uniform float uPalette;
+       out vec3 vColor;
+       vec3 pal(float k, float mode) {
+         k = clamp(k, 0.0, 1.0);
+         if (mode < 0.5) {
+           vec3 a = vec3(0.06, 0.36, 0.74), b = vec3(0.18, 0.88, 0.78), c = vec3(1.0, 0.65, 0.24);
+           return (k < 0.5) ? mix(a, b, k * 2.0) : mix(b, c, (k - 0.5) * 2.0);
+         } else if (mode < 1.5) {
+           vec3 a = vec3(0.22, 0.14, 0.78), b = vec3(0.88, 0.25, 0.68), c = vec3(1.0, 0.82, 0.45);
+           return (k < 0.5) ? mix(a, b, k * 2.0) : mix(b, c, (k - 0.5) * 2.0);
+         } else {
+           vec3 a = vec3(0.04, 0.48, 0.38), b = vec3(0.45, 0.94, 0.52), c = vec3(0.98, 0.96, 0.78);
+           return (k < 0.5) ? mix(a, b, k * 2.0) : mix(b, c, (k - 0.5) * 2.0);
+         }
+       }
+       void main() {
+         float sp = length(aVel);
+         gl_Position = vec4(aPos, 0.0, 1.0);
+         gl_PointSize = 2.0 + min(sp, 1.5) * 1.4;
+         vColor = pal(sp * 0.75, uPalette);
+       }`,
+      `#version 300 es
+       precision mediump float;
+       in vec3 vColor;
+       out vec4 oCol;
+       void main() {
+         vec2 d = gl_PointCoord - vec2(0.5);
+         float a = smoothstep(0.5, 0.1, length(d));
+         oCol = vec4(vColor * a * 0.58, 1.0);
+       }`
+    );
+
+    const data = makeInitialParticles(NUM_PARTICLES);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+
+    const emptyVao = gl.createVertexArray();
+    const uAlphaLoc = gl.getUniformLocation(fadeProg, "uAlpha");
+    const uPalLoc = gl.getUniformLocation(partProg, "uPalette");
+
+    let prev = performance.now();
+    let simTime = 0;
+
+    function frame(now) {
+      tickFps(now);
+      const dt = Math.min(0.033, Math.max(0.001, (now - prev) / 1000));
+      prev = now;
+      const aspect = canvas.width / Math.max(1, canvas.height);
+
+      if (!params.paused) {
+        simTime += dt;
+        const tx = params.pointerActive ? params.pointerX : Math.cos(simTime * 0.65) * 0.38;
+        const ty = params.pointerActive ? params.pointerY : Math.sin(simTime * 0.92) * 0.32;
+        const sign = params.pointerDown ? -1.75 : 1.0;
+        const pull = params.pull;
+        const curl = params.curl;
+        const drag = params.drag;
+        const burst = params.burstPending;
+        params.burstPending = false;
+
+        for (let i = 0; i < NUM_PARTICLES; i++) {
+          const j = i * 4;
+          let px = data[j], py = data[j + 1], vx = data[j + 2], vy = data[j + 3];
+          const dx = (tx - px) * aspect;
+          const dy = ty - py;
+          const d2 = dx * dx + dy * dy + 0.025;
+          const invD = 1 / Math.sqrt(d2);
+          const dirX = dx * invD, dirY = dy * invD;
+          const f = (pull * sign) / (0.28 + d2 * 1.4);
+
+          const c1 = (Math.sin(py * 4.65 + simTime * 0.85) + Math.cos(px * 3.6 - simTime * 0.6)) * 0.48 - py * 0.55;
+          const c2 = (Math.cos(px * 4.95 + simTime * 0.72) - Math.sin(py * 4.05 + simTime * 0.5)) * 0.48 + px * 0.55;
+
+          const ax = (dirX * f - dirY * 0.16 * pull * invD + c1 * curl) / Math.max(aspect, 0.25);
+          const ay = dirY * f + dirX * 0.16 * pull * invD + c2 * curl;
+
+          if (burst) {
+            const r = Math.hypot(px, py) + 1e-4;
+            vx += (px / r) * 1.8 - (py / r) * 0.8;
+            vy += (py / r) * 1.8 + (px / r) * 0.8;
+          }
+
+          vx = (vx + ax * dt) * drag;
+          vy = (vy + ay * dt) * drag;
+          px += vx * dt;
+          py += vy * dt;
+          if (px > 1.05) px = -1.04; else if (px < -1.05) px = 1.04;
+          if (py > 1.05) py = -1.04; else if (py < -1.05) py = 1.04;
+          data[j] = px; data[j + 1] = py; data[j + 2] = vx; data[j + 3] = vy;
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+      }
+
+      gl.enable(gl.BLEND);
+      // Fade pass
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(fadeProg);
+      gl.uniform1f(uAlphaLoc, Math.min(0.35, Math.max(0.02, 1.0 - params.trail)));
+      gl.bindVertexArray(emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // Additive particles
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(partProg);
+      gl.uniform1f(uPalLoc, params.palette);
+      gl.bindVertexArray(vao);
+      gl.drawArrays(gl.POINTS, 0, NUM_PARTICLES);
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // =========================================================================
+  // PATH 3: ULTRA-SAFE CANVAS 2D FALLBACK (NEVER BLANK)
+  // =========================================================================
+  function startCanvas2DFallback() {
+    const ctx2d = canvas.getContext("2d");
+    const NUM = 2500;
+    countEl.textContent = NUM.toLocaleString();
+    badgeEl.textContent = "Canvas 2D Fallback";
+    badgeEl.classList.add("fallback");
+    statusEl.textContent = "WebGPU & WebGL2 unavailable · Running 2D fallback";
+
+    const data = makeInitialParticles(NUM);
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      ctx2d.fillStyle = "#06080f";
+      ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    let prev = performance.now(), simTime = 0;
+    function frame(now) {
+      tickFps(now);
+      const dt = Math.min(0.033, (now - prev) / 1000);
+      prev = now;
+      if (!params.paused) simTime += dt;
+      ctx2d.fillStyle = `rgba(6, 8, 15, ${(1 - params.trail).toFixed(2)})`;
+      ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+      const w = canvas.width, h = canvas.height;
+      const tx = params.pointerActive ? params.pointerX : Math.cos(simTime * 0.65) * 0.38;
+      const ty = params.pointerActive ? params.pointerY : Math.sin(simTime * 0.92) * 0.32;
+      const sign = params.pointerDown ? -1.7 : 1.0;
+
+      ctx2d.fillStyle = params.palette === 0 ? "#2dd4bf" : params.palette === 1 ? "#e879f9" : "#a3e635";
+      for (let i = 0; i < NUM; i++) {
+        const j = i * 4;
+        let px = data[j], py = data[j + 1], vx = data[j + 2], vy = data[j + 3];
+        if (!params.paused) {
+          const dx = tx - px, dy = ty - py;
+          const d2 = dx * dx + dy * dy + 0.03;
+          vx = (vx + (dx * sign * params.pull / d2 - py * params.curl * 0.6) * dt * 0.4) * params.drag;
+          vy = (vy + (dy * sign * params.pull / d2 + px * params.curl * 0.6) * dt * 0.4) * params.drag;
+          px += vx * dt; py += vy * dt;
+          if (px > 1.05) px = -1.04; else if (px < -1.05) px = 1.04;
+          if (py > 1.05) py = -1.04; else if (py < -1.05) py = 1.04;
+          data[j] = px; data[j + 1] = py; data[j + 2] = vx; data[j + 3] = vy;
+        }
+        ctx2d.fillRect((px * 0.5 + 0.5) * w, (0.5 - py * 0.5) * h, 2, 2);
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  startWebGPU().then((ok) => {
+    if (!ok) startWebGL2Fallback();
+  }).catch(() => {
+    startWebGL2Fallback();
+  });
+})();
+</script>
+</body>
+</html>
