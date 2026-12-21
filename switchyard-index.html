@@ -1,0 +1,3690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Six Exhibits — Interactive Hypermedia Gallery</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305060a'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%2378e6ff'/%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous"></script>
+<style>
+@property --accent-h { syntax: "<number>"; inherits: true; initial-value: 192; }
+@property --accent-c { syntax: "<number>"; inherits: true; initial-value: 0.16; }
+@property --css-sun { syntax: "<angle>"; inherits: true; initial-value: 38deg; }
+@property --css-hue { syntax: "<number>"; inherits: true; initial-value: 205; }
+@property --css-explode { syntax: "<number>"; inherits: true; initial-value: 0.18; }
+@property --css-tilt { syntax: "<angle>"; inherits: true; initial-value: 60deg; }
+@property --css-yaw { syntax: "<angle>"; inherits: true; initial-value: 45deg; }
+@property --css-frost { syntax: "<length>"; inherits: true; initial-value: 10px; }
+@property --css-orbit { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+:root {
+  --bg: #05060a;
+  --surface: rgba(12, 14, 22, 0.74);
+  --surface-hi: rgba(22, 26, 40, 0.86);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-soft: rgba(255, 255, 255, 0.065);
+  --text: #f0eef7;
+  --muted: #9390a6;
+  --dim: #5e5b72;
+  --accent: oklch(0.82 var(--accent-c) var(--accent-h));
+  --accent-soft: oklch(0.82 var(--accent-c) var(--accent-h) / 0.16);
+  --accent-glow: oklch(0.82 var(--accent-c) var(--accent-h) / 0.35);
+  --font-display: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+  --rail-h: 60px;
+  --pad: clamp(10px, 1.8vw, 22px);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  transition: --accent-h 0.6s var(--ease), --accent-c 0.6s var(--ease);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(60% 50% at 50% -10%, oklch(0.45 var(--accent-c) var(--accent-h) / 0.16), transparent 72%),
+              radial-gradient(45% 45% at 100% 100%, oklch(0.35 var(--accent-c) calc(var(--accent-h) + 45) / 0.09), transparent 70%);
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: none; }
+::selection { background: var(--accent); color: #05060a; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
+
+#rail {
+  position: fixed; inset: 0 0 auto 0; height: var(--rail-h); z-index: 40;
+  display: flex; align-items: center; gap: 10px; padding: 0 var(--pad);
+  background: linear-gradient(to bottom, rgba(5,6,10,0.94), rgba(5,6,10,0.68) 72%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line-soft);
+  transition: transform 0.4s var(--ease), opacity 0.4s var(--ease);
+}
+.brand {
+  display: flex; align-items: center; gap: 9px; margin-right: 6px; flex-shrink: 0;
+  font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted);
+}
+.brand-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+.brand strong { color: var(--text); font-weight: 600; }
+
+#rail-nav {
+  display: flex; align-items: center; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none;
+}
+#rail-nav::-webkit-scrollbar { display: none; }
+#rail-nav button {
+  position: relative; display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  padding: 7px 13px; border-radius: 999px; font-size: 12px; letter-spacing: 0.015em;
+  color: var(--muted); border: 1px solid transparent;
+  transition: color 0.25s var(--ease), background 0.25s var(--ease), border-color 0.25s var(--ease);
+}
+#rail-nav button .idx { font-family: var(--font-mono); font-size: 10px; color: var(--dim); }
+#rail-nav button:hover { color: var(--text); background: rgba(255,255,255,0.045); }
+#rail-nav button.active {
+  color: var(--text); background: var(--accent-soft); border-color: oklch(0.82 var(--accent-c) var(--accent-h) / 0.42);
+}
+#rail-nav button.active .idx { color: var(--accent); }
+
+#rail-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.tool-btn {
+  padding: 6px 11px; border-radius: 999px; font-size: 11px; font-family: var(--font-mono);
+  color: var(--muted); background: rgba(255,255,255,0.035); border: 1px solid var(--line-soft);
+  transition: color 0.25s var(--ease), border-color 0.25s var(--ease), background 0.25s var(--ease);
+}
+.tool-btn:hover { color: var(--text); border-color: var(--line); }
+.tool-btn.on { color: var(--accent); border-color: oklch(0.82 var(--accent-c) var(--accent-h) / 0.55); background: var(--accent-soft); }
+
+#stage-shell {
+  position: fixed; inset: var(--rail-h) 0 0 0; z-index: 10;
+  padding: var(--pad);
+  transition: inset 0.4s var(--ease), padding 0.4s var(--ease);
+}
+#stage-frame {
+  position: relative; width: 100%; height: 100%;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-soft);
+  background: radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.03), rgba(5,6,10,0.92));
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.06);
+  overflow: hidden;
+  view-transition-name: exhibit-stage;
+}
+#stage-mount { position: absolute; inset: 0; width: 100%; height: 100%; }
+.exhibit-host { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+
+#exhibit-meta {
+  position: fixed; left: calc(var(--pad) + 18px); top: calc(var(--rail-h) + var(--pad) + 16px);
+  z-index: 25; pointer-events: none; max-width: min(390px, 52vw);
+  transition: opacity 0.35s var(--ease), transform 0.35s var(--ease);
+}
+.meta-kicker {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 4px;
+}
+.meta-title { font-size: clamp(16px, 2vw, 22px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; color: var(--text); text-shadow: 0 2px 18px rgba(0,0,0,0.75); }
+.meta-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.4; text-shadow: 0 2px 12px rgba(0,0,0,0.85); }
+
+#telemetry-mount {
+  position: fixed; left: calc(var(--pad) + 16px); bottom: calc(var(--pad) + 16px);
+  z-index: 25; display: flex; flex-wrap: wrap; gap: 7px; pointer-events: none;
+  max-width: calc(100vw - 380px);
+  transition: opacity 0.35s var(--ease), transform 0.35s var(--ease);
+}
+.tel-pill {
+  display: inline-flex; align-items: baseline; gap: 7px;
+  padding: 6px 10px; border-radius: 999px;
+  background: rgba(8, 10, 16, 0.72); border: 1px solid var(--line-soft);
+  backdrop-filter: blur(12px);
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--muted);
+}
+.tel-pill b { color: var(--accent); font-weight: 500; }
+
+#controls-mount {
+  position: fixed; right: calc(var(--pad) + 16px); top: calc(var(--rail-h) + var(--pad) + 16px);
+  width: min(310px, calc(100vw - 32px)); max-height: calc(100vh - var(--rail-h) - var(--pad) * 2 - 32px);
+  z-index: 30; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); backdrop-filter: blur(22px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07);
+  overflow: hidden;
+  transition: opacity 0.35s var(--ease), transform 0.35s var(--ease);
+}
+#controls-mount.collapsed { opacity: 0; transform: translateX(18px) scale(0.98); pointer-events: none; }
+.ctl-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 11px 14px; border-bottom: 1px solid var(--line-soft);
+}
+.ctl-head h3 { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.ctl-badge { font-family: var(--font-mono); font-size: 10px; color: var(--accent); padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); }
+.ctl-body { padding: 13px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.preset-btn {
+  padding: 7px 9px; border-radius: var(--radius-sm); font-size: 11px; text-align: left;
+  background: rgba(255,255,255,0.035); border: 1px solid var(--line-soft); color: var(--muted);
+  transition: all 0.2s var(--ease);
+}
+.preset-btn:hover { color: var(--text); border-color: var(--line); background: rgba(255,255,255,0.06); }
+.preset-btn.active { color: var(--text); background: var(--accent-soft); border-color: oklch(0.82 var(--accent-c) var(--accent-h) / 0.55); }
+.ctl-group { display: flex; flex-direction: column; gap: 9px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.ctl-row { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; align-items: center; }
+.ctl-row label { font-size: 11px; color: var(--muted); }
+.ctl-row output { font-family: var(--font-mono); font-size: 10.5px; color: var(--accent); }
+.ctl-row input[type="range"] { grid-column: 1 / -1; }
+.ctl-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ctl-chip {
+  flex: 1 1 auto; padding: 7px 10px; border-radius: var(--radius-sm); font-size: 11px;
+  text-align: center; background: rgba(255,255,255,0.045); border: 1px solid var(--line-soft); color: var(--text);
+  transition: all 0.2s var(--ease);
+}
+.ctl-chip:hover { border-color: var(--line); background: rgba(255,255,255,0.08); }
+.ctl-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.ctl-foot {
+  padding: 9px 14px; border-top: 1px solid var(--line-soft);
+  font-family: var(--font-mono); font-size: 10px; color: var(--dim);
+  display: flex; justify-content: space-between; align-items: center;
+}
+
+input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+  background: rgba(255,255,255,0.12); border-radius: 99px; outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--accent); border: 2px solid #07080d;
+  box-shadow: 0 0 0 1px var(--accent-glow), 0 0 10px var(--accent-glow);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 13px; height: 13px; border-radius: 50%;
+  background: var(--accent); border: 2px solid #07080d;
+}
+
+#fps-hud {
+  position: fixed; right: calc(var(--pad) + 16px); bottom: calc(var(--pad) + 16px);
+  z-index: 26; padding: 5px 10px; border-radius: 999px;
+  background: rgba(8,10,16,0.78); border: 1px solid var(--line-soft);
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--accent);
+  opacity: 0; pointer-events: none; transition: opacity 0.25s var(--ease);
+}
+#fps-hud.show { opacity: 1; }
+
+#toast {
+  position: fixed; left: 50%; bottom: calc(var(--pad) + 18px); transform: translate(-50%, 10px);
+  z-index: 60; padding: 8px 15px; border-radius: 999px;
+  background: var(--surface-hi); border: 1px solid var(--line); backdrop-filter: blur(16px);
+  font-size: 11.5px; color: var(--text); opacity: 0; pointer-events: none;
+  transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+#zen-exit {
+  position: fixed; right: 16px; top: 16px; z-index: 50;
+  padding: 7px 13px; border-radius: 999px; font-family: var(--font-mono); font-size: 11px;
+  background: rgba(8,10,16,0.72); border: 1px solid var(--line); color: var(--text);
+  backdrop-filter: blur(12px); opacity: 0; pointer-events: none; transition: opacity 0.3s var(--ease);
+}
+body.zen #rail { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+body.zen #stage-shell { inset: 0; padding: 0; }
+body.zen #stage-frame { border-radius: 0; border-color: transparent; }
+body.zen #exhibit-meta, body.zen #controls-mount, body.zen #telemetry-mount { opacity: 0; pointer-events: none; }
+body.zen #zen-exit { opacity: 1; pointer-events: auto; }
+
+::view-transition-old(exhibit-stage), ::view-transition-new(exhibit-stage) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 820px) {
+  .brand span { display: none; }
+  #exhibit-meta { max-width: 65vw; }
+  #controls-mount {
+    top: auto; bottom: calc(var(--pad) + 12px); right: calc(var(--pad) + 12px);
+    left: calc(var(--pad) + 12px); width: auto; max-height: 44vh;
+  }
+  #telemetry-mount { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+<header id="rail">
+  <div class="brand"><span class="brand-dot"></span><strong>Six</strong><span>Exhibits</span></div>
+  <nav id="rail-nav" hx-target:inherited="#stage-mount" hx-swap:inherited="innerHTML" hx-sync:inherited="#rail-nav:replace">
+    <button type="button" data-exhibit="webgpu" hx-get="./__exhibit/webgpu"><span class="idx">01</span>WebGPU</button>
+    <button type="button" data-exhibit="svg" hx-get="./__exhibit/svg"><span class="idx">02</span>SVG</button>
+    <button type="button" data-exhibit="css" hx-get="./__exhibit/css"><span class="idx">03</span>CSS</button>
+    <button type="button" data-exhibit="motion" hx-get="./__exhibit/motion"><span class="idx">04</span>Motion</button>
+    <button type="button" data-exhibit="canvas" hx-get="./__exhibit/canvas"><span class="idx">05</span>Canvas</button>
+    <button type="button" data-exhibit="audio" hx-get="./__exhibit/audio"><span class="idx">06</span>Audio</button>
+  </nav>
+  <div id="rail-tools">
+    <button type="button" class="tool-btn on" id="ctl-toggle" title="Toggle Inspector (I)">Controls</button>
+    <button type="button" class="tool-btn" id="fps-toggle" title="Toggle FPS HUD">FPS</button>
+    <button type="button" class="tool-btn" id="zen-toggle" title="Zen Mode (Z)">Zen</button>
+  </div>
+</header>
+
+<main id="stage-shell">
+  <div id="stage-frame">
+    <div id="stage-mount"></div>
+  </div>
+</main>
+
+<div id="exhibit-meta"></div>
+<aside id="controls-mount"></aside>
+<div id="telemetry-mount"></div>
+<div id="fps-hud">-- FPS</div>
+<div id="toast"></div>
+<button type="button" id="zen-exit">Exit Zen [Z]</button>
+
+<script>
+(() => {
+  htmx.config.transitions = true;
+  htmx.config.defaultTimeout = 60000;
+  htmx.config.history = false;
+
+  const ORDER = ["webgpu", "svg", "css", "motion", "canvas", "audio"];
+  const REGISTRY = new Map();
+  const PRESET_STATE = new Map();
+  let activeSession = null;
+  let activeId = null;
+
+  const shell = {
+    register(mod) {
+      REGISTRY.set(mod.id, mod);
+      if (!PRESET_STATE.has(mod.id)) PRESET_STATE.set(mod.id, mod.defaultPreset);
+    },
+    setTelemetry(pills) {
+      const el = document.getElementById("telemetry-mount");
+      if (!el) return;
+      el.innerHTML = pills.map(([k, v]) => `<span class="tel-pill">${k} <b>${v}</b></span>`).join("");
+    },
+    toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(shell._toastTimer);
+      shell._toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    },
+    getPreset(id) {
+      return PRESET_STATE.get(id);
+    },
+    getActive() {
+      return activeSession;
+    }
+  };
+  window.ExhibitShell = shell;
+
+  function renderExhibitResponse(id, presetName, mode) {
+    const mod = REGISTRY.get(id);
+    if (!mod) return `<div class="exhibit-host"></div>`;
+    const preset = presetName && mod.presets[presetName] ? presetName : (PRESET_STATE.get(id) || mod.defaultPreset);
+    PRESET_STATE.set(id, preset);
+
+    const metaHtml = `
+      <div class="meta-kicker">${mod.number} / ${mod.discipline}</div>
+      <div class="meta-title">${mod.title}</div>
+      <div class="meta-sub">${mod.subtitle}</div>
+    `;
+    const presetBtns = Object.entries(mod.presets).map(([key, p]) => `
+      <button type="button" class="preset-btn${key === preset ? " active" : ""}"
+        hx-post="./__exhibit/${id}/preset/${key}"
+        hx-target="#controls-mount"
+        hx-swap="innerMorph">${p.label}</button>
+    `).join("");
+
+    const controlsHtml = `
+      <div class="ctl-head">
+        <h3>${mod.discipline}</h3>
+        <span class="ctl-badge">${mod.presets[preset].label}</span>
+      </div>
+      <div class="ctl-body">
+        <div class="preset-grid">${presetBtns}</div>
+        ${mod.renderControls(preset)}
+      </div>
+      <div class="ctl-foot">
+        <span>htmx 4 · innerMorph</span>
+        <span>${mod.hint}</span>
+      </div>
+    `;
+
+    if (mode === "preset") {
+      return controlsHtml;
+    }
+
+    return `
+      <div class="exhibit-host" id="exhibit-host-${id}" data-exhibit-host="${id}" data-preset="${preset}">${mod.renderStage(preset)}</div>
+      <template hx type="partial" hx-target="#exhibit-meta" hx-swap="innerHTML">${metaHtml}</template>
+      <template hx type="partial" hx-target="#controls-mount" hx-swap="innerMorph">${controlsHtml}</template>
+    `;
+  }
+
+  function virtualFetch(input, init) {
+    const rawUrl = typeof input === "string" ? input : (input && input.url ? input.url : String(input));
+    const parsed = new URL(rawUrl, location.href);
+    const match = parsed.pathname.match(/\/__exhibit\/([a-z0-9-]+)(?:\/preset\/([a-z0-9-]+))?$/i);
+    if (!match) return origFetch(input, init);
+    const id = match[1];
+    const presetArg = match[2] || parsed.searchParams.get("preset");
+    const mode = match[2] ? "preset" : "stage";
+    const html = renderExhibitResponse(id, presetArg, mode);
+    const headers = {
+      "Content-Type": "text/html; charset=utf-8",
+      "HX-Trigger": JSON.stringify({ exhibitRouted: { id, preset: PRESET_STATE.get(id), mode } })
+    };
+    return Promise.resolve(new Response(html, { status: 200, headers }));
+  }
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = virtualFetch;
+
+  document.addEventListener("htmx:config:request", e => {
+    const ctx = e.detail && e.detail.ctx;
+    if (!ctx || !ctx.request) return;
+    const action = String(ctx.request.action || "");
+    if (action.includes("__exhibit/")) {
+      ctx.fetch = virtualFetch;
+    }
+  });
+
+  function teardownActive() {
+    if (!activeSession) return;
+    try { activeSession.ac.abort(); } catch (_) {}
+    try { if (typeof activeSession.cleanup === "function") activeSession.cleanup(); } catch (_) {}
+    activeSession = null;
+    const tel = document.getElementById("telemetry-mount");
+    if (tel) tel.innerHTML = "";
+  }
+
+  function mountCurrentStage() {
+    const host = document.querySelector("#stage-mount [data-exhibit-host]");
+    if (!host) return;
+    const id = host.getAttribute("data-exhibit-host");
+    const preset = host.getAttribute("data-preset") || PRESET_STATE.get(id);
+    const mod = REGISTRY.get(id);
+    if (!mod) return;
+
+    teardownActive();
+    activeId = id;
+    document.documentElement.style.setProperty("--accent-h", String(mod.accentH));
+    document.documentElement.style.setProperty("--accent-c", String(mod.accentC || 0.16));
+    document.querySelectorAll("#rail-nav button").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.exhibit === id);
+    });
+    if (location.hash !== "#" + id) {
+      history.replaceState(null, "", "#" + id);
+    }
+
+    const ac = new AbortController();
+    const controlsEl = document.getElementById("controls-mount");
+    const api = mod.mount(host, controlsEl, preset, ac.signal, shell) || {};
+    const cleanup = typeof api === "function" ? api : api.cleanup;
+    const applyPreset = typeof api === "object" && api ? api.applyPreset : null;
+    const bindControls = typeof api === "object" && api ? api.bindControls : null;
+    activeSession = { id, preset, ac, cleanup, applyPreset, bindControls, host };
+  }
+
+  document.addEventListener("htmx:before:swap", e => {
+    const ctx = e.detail && e.detail.ctx;
+    if (ctx && ctx.target && ctx.target.id === "stage-mount") {
+      teardownActive();
+    }
+  });
+
+  document.addEventListener("htmx:after:swap", e => {
+    const ctx = e.detail && e.detail.ctx;
+    if (!ctx || !ctx.target) return;
+    if (ctx.target.id === "stage-mount") {
+      mountCurrentStage();
+    } else if (ctx.target.id === "controls-mount" && activeSession) {
+      const preset = PRESET_STATE.get(activeSession.id);
+      if (activeSession.bindControls) activeSession.bindControls(ctx.target);
+      if (activeSession.applyPreset && preset !== activeSession.preset) {
+        activeSession.preset = preset;
+        activeSession.applyPreset(preset, ctx.target);
+      }
+    }
+  });
+
+  const ctlToggle = document.getElementById("ctl-toggle");
+  const ctlMount = document.getElementById("controls-mount");
+  ctlToggle.addEventListener("click", () => {
+    const collapsed = ctlMount.classList.toggle("collapsed");
+    ctlToggle.classList.toggle("on", !collapsed);
+  });
+
+  const zenToggle = document.getElementById("zen-toggle");
+  const zenExit = document.getElementById("zen-exit");
+  function setZen(on) {
+    document.body.classList.toggle("zen", on);
+    zenToggle.classList.toggle("on", on);
+  }
+  zenToggle.addEventListener("click", () => setZen(!document.body.classList.contains("zen")));
+  zenExit.addEventListener("click", () => setZen(false));
+
+  const fpsToggle = document.getElementById("fps-toggle");
+  const fpsHud = document.getElementById("fps-hud");
+  let fpsRaf = 0;
+  let fpsFrames = 0;
+  let fpsStart = 0;
+  function stepFps(ts) {
+    if (!fpsStart) fpsStart = ts;
+    fpsFrames++;
+    if (ts - fpsStart >= 450) {
+      const val = Math.round((fpsFrames * 1000) / (ts - fpsStart));
+      fpsHud.textContent = val + " FPS";
+      fpsFrames = 0;
+      fpsStart = ts;
+    }
+    fpsRaf = requestAnimationFrame(stepFps);
+  }
+  fpsToggle.addEventListener("click", () => {
+    const on = fpsToggle.classList.toggle("on");
+    fpsHud.classList.toggle("show", on);
+    if (on) {
+      fpsFrames = 0;
+      fpsStart = 0;
+      fpsRaf = requestAnimationFrame(stepFps);
+    } else if (fpsRaf) {
+      cancelAnimationFrame(fpsRaf);
+      fpsRaf = 0;
+    }
+  });
+
+  function navigateTo(id) {
+    const btn = document.querySelector(`#rail-nav button[data-exhibit="${id}"]`);
+    if (btn) btn.click();
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key >= "1" && e.key <= "6") {
+      navigateTo(ORDER[Number(e.key) - 1]);
+    } else if (e.key === "ArrowRight") {
+      const i = ORDER.indexOf(activeId);
+      navigateTo(ORDER[(i + 1 + ORDER.length) % ORDER.length]);
+    } else if (e.key === "ArrowLeft") {
+      const i = ORDER.indexOf(activeId);
+      navigateTo(ORDER[(i - 1 + ORDER.length) % ORDER.length]);
+    } else if (e.key === "z" || e.key === "Z") {
+      setZen(!document.body.classList.contains("zen"));
+    } else if (e.key === "i" || e.key === "I") {
+      ctlToggle.click();
+    } else if (e.key === "Escape" && document.body.classList.contains("zen")) {
+      setZen(false);
+    }
+  });
+
+  window.addEventListener("hashchange", () => {
+    const id = location.hash.replace(/^#/, "");
+    if (REGISTRY.has(id) && id !== activeId) navigateTo(id);
+  });
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const initial = location.hash.replace(/^#/, "");
+    navigateTo(REGISTRY.has(initial) ? initial : ORDER[0]);
+  });
+})();
+</script>
+<script id="exhibit-webgpu">
+(() => {
+  const PRESETS = {
+    solar: { label: "Solar Plasma", turb: 2.35, speed: 1.05, decay: 0.962, radius: 0.34, shift: 0.04, mode: 0, pA: [1.0, 0.42, 0.12], pB: [0.95, 0.14, 0.52], pC: [1.0, 0.86, 0.36] },
+    abyss: { label: "Deep Abyss", turb: 1.85, speed: 0.92, decay: 0.968, radius: 0.38, shift: 0.46, mode: 0, pA: [0.06, 0.86, 0.98], pB: [0.24, 0.32, 1.0], pC: [0.66, 0.22, 0.98] },
+    mercury: { label: "Opal Mercury", turb: 2.85, speed: 1.2, decay: 0.958, radius: 0.3, shift: 0.22, mode: 1, pA: [0.76, 0.92, 1.0], pB: [0.62, 0.72, 1.0], pC: [1.0, 0.82, 0.96] },
+    nebula: { label: "Sumi Nebula", turb: 2.1, speed: 0.86, decay: 0.972, radius: 0.42, shift: 0.72, mode: 0, pA: [0.98, 0.36, 0.62], pB: [0.46, 0.18, 0.96], pC: [0.22, 0.88, 0.86] }
+  };
+
+  const COMPUTE_WGSL = `
+struct Uniforms {
+  time: f32,
+  dt: f32,
+  aspect: f32,
+  turb: f32,
+  speed: f32,
+  decay: f32,
+  radius: f32,
+  shift: f32,
+  pointerX: f32,
+  pointerY: f32,
+  pointerDown: f32,
+  mode: f32,
+  colA: vec4<f32>,
+  colB: vec4<f32>,
+  colC: vec4<f32>,
+};
+struct Particle {
+  pos: vec2<f32>,
+  vel: vec2<f32>,
+};
+@group(0) @binding(0) var<uniform> u: Uniforms;
+@group(0) @binding(1) var<storage, read_write> particles: array<Particle>;
+
+fn hash21(p: vec2<f32>) -> f32 {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+fn vnoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let w = f * f * (3.0 - 2.0 * f);
+  let a = hash21(i);
+  let b = hash21(i + vec2<f32>(1.0, 0.0));
+  let c = hash21(i + vec2<f32>(0.0, 1.0));
+  let d = hash21(i + vec2<f32>(1.0, 1.0));
+  return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+fn fbm(p: vec2<f32>) -> f32 {
+  var v = 0.0;
+  var a = 0.52;
+  var q = p;
+  let rot = mat2x2<f32>(0.8, 0.6, -0.6, 0.8);
+  for (var i = 0; i < 3; i = i + 1) {
+    v += a * vnoise(q);
+    q = rot * q * 2.02 + vec2<f32>(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
+
+fn curlField(p: vec2<f32>, t: f32) -> vec2<f32> {
+  let eps = 0.025;
+  let s = u.turb;
+  let q = p * s + vec2<f32>(t * 0.14, -t * 0.11);
+  let n1 = fbm(q + vec2<f32>(0.0, eps));
+  let n2 = fbm(q - vec2<f32>(0.0, eps));
+  let n3 = fbm(q + vec2<f32>(eps, 0.0));
+  let n4 = fbm(q - vec2<f32>(eps, 0.0));
+  return vec2<f32>((n1 - n2) / (2.0 * eps), -(n3 - n4) / (2.0 * eps));
+}
+
+@compute @workgroup_size(128)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let idx = gid.x;
+  if (idx >= arrayLength(&particles)) { return; }
+  var p = particles[idx];
+  let scaled = vec2<f32>(p.pos.x * u.aspect, p.pos.y);
+  var force = curlField(scaled, u.time) * 0.95;
+
+  let orbA = vec2<f32>(cos(u.time * 0.37) * 0.42 * u.aspect, sin(u.time * 0.51) * 0.34);
+  let orbB = vec2<f32>(sin(u.time * 0.29) * 0.46 * u.aspect, cos(u.time * 0.43) * 0.32);
+  let dA = orbA - scaled;
+  let rA = max(length(dA), 0.16);
+  force += vec2<f32>(-dA.y, dA.x) * (0.11 / (rA * rA + 0.18));
+  let dB = orbB - scaled;
+  let rB = max(length(dB), 0.16);
+  force += vec2<f32>(dB.y, -dB.x) * (0.11 / (rB * rB + 0.18));
+
+  let ptr = vec2<f32>(u.pointerX * u.aspect, u.pointerY);
+  let dp = ptr - scaled;
+  let dist = length(dp);
+  let rad = max(u.radius * max(u.aspect, 1.0), 0.08);
+  if (dist < rad && dist > 0.001) {
+    let falloff = pow(1.0 - dist / rad, 2.0) * (1.2 + u.pointerDown * 2.6);
+    let dir = dp / dist;
+    if (u.mode < 0.5) {
+      force += (vec2<f32>(-dir.y, dir.x) * 2.6 + dir * 0.55) * falloff;
+    } else if (u.mode < 1.5) {
+      force += dir * 2.9 * falloff;
+    } else {
+      force -= dir * 3.1 * falloff;
+    }
+  }
+
+  p.vel = mix(p.vel, force * u.speed, clamp(u.dt * 4.8, 0.02, 0.35));
+  let maxSpd = 2.4 * u.speed;
+  let spd = length(p.vel);
+  if (spd > maxSpd) { p.vel = p.vel * (maxSpd / spd); }
+  p.pos += vec2<f32>(p.vel.x / max(u.aspect, 0.5), p.vel.y) * u.dt * 0.42;
+
+  let out = abs(p.pos.x) > 1.06 || abs(p.pos.y) > 1.06;
+  let respawn = hash21(vec2<f32>(f32(idx) * 0.013, fract(u.time) * 19.7)) > 0.9965;
+  if (out || respawn) {
+    let h1 = hash21(vec2<f32>(f32(idx) * 0.173 + u.time, f32(idx) * 0.071));
+    let h2 = hash21(vec2<f32>(f32(idx) * 0.291, u.time * 0.61 + f32(idx) * 0.037));
+    let ang = h1 * 6.2831853;
+    let rad0 = sqrt(h2) * 0.96;
+    p.pos = vec2<f32>(cos(ang) * rad0, sin(ang) * rad0);
+    p.vel = vec2<f32>(0.0, 0.0);
+  }
+  particles[idx] = p;
+}
+`;
+
+  const PARTICLE_WGSL = `
+struct Uniforms {
+  time: f32,
+  dt: f32,
+  aspect: f32,
+  turb: f32,
+  speed: f32,
+  decay: f32,
+  radius: f32,
+  shift: f32,
+  pointerX: f32,
+  pointerY: f32,
+  pointerDown: f32,
+  mode: f32,
+  colA: vec4<f32>,
+  colB: vec4<f32>,
+  colC: vec4<f32>,
+};
+struct Particle {
+  pos: vec2<f32>,
+  vel: vec2<f32>,
+};
+@group(0) @binding(0) var<uniform> u: Uniforms;
+@group(0) @binding(1) var<storage, read> particles: array<Particle>;
+
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) color: vec3<f32>,
+};
+
+@vertex
+fn vsParticle(@builtin(vertex_index) vid: u32) -> VSOut {
+  let p = particles[vid];
+  let spd = clamp(length(p.vel) * 0.58, 0.0, 1.0);
+  let ang = atan2(p.vel.y, p.vel.x) / 6.2831853 + 0.5;
+  let t = fract(ang + u.shift + spd * 0.25);
+  var col = mix(u.colA.rgb, u.colB.rgb, smoothstep(0.0, 0.55, t));
+  col = mix(col, u.colC.rgb, smoothstep(0.45, 1.0, t));
+  col *= (0.045 + spd * 0.14);
+  var out: VSOut;
+  out.pos = vec4<f32>(p.pos, 0.0, 1.0);
+  out.color = col;
+  return out;
+}
+
+@fragment
+fn fsParticle(in: VSOut) -> @location(0) vec4<f32> {
+  return vec4<f32>(in.color, 1.0);
+}
+`;
+
+  const QUAD_WGSL = `
+struct Uniforms {
+  time: f32,
+  dt: f32,
+  aspect: f32,
+  turb: f32,
+  speed: f32,
+  decay: f32,
+  radius: f32,
+  shift: f32,
+  pointerX: f32,
+  pointerY: f32,
+  pointerDown: f32,
+  mode: f32,
+  colA: vec4<f32>,
+  colB: vec4<f32>,
+  colC: vec4<f32>,
+};
+@group(0) @binding(0) var<uniform> uf: Uniforms;
+@group(0) @binding(1) var trailTex: texture_2d<f32>;
+@group(0) @binding(2) var trailSamp: sampler;
+
+struct QuadOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+};
+
+@vertex
+fn vsQuad(@builtin(vertex_index) vid: u32) -> QuadOut {
+  var pts = array<vec2<f32>, 3>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(3.0, -1.0),
+    vec2<f32>(-1.0, 3.0)
+  );
+  var out: QuadOut;
+  out.pos = vec4<f32>(pts[vid], 0.0, 1.0);
+  out.uv = vec2<f32>((pts[vid].x + 1.0) * 0.5, (1.0 - pts[vid].y) * 0.5);
+  return out;
+}
+
+@fragment
+fn fsDecay(in: QuadOut) -> @location(0) vec4<f32> {
+  let dims = vec2<f32>(textureDimensions(trailTex));
+  let px = 1.0 / max(dims, vec2<f32>(1.0, 1.0));
+  let c0 = textureSample(trailTex, trailSamp, in.uv).rgb;
+  let c1 = textureSample(trailTex, trailSamp, in.uv + vec2<f32>(px.x, 0.0)).rgb;
+  let c2 = textureSample(trailTex, trailSamp, in.uv - vec2<f32>(px.x, 0.0)).rgb;
+  let c3 = textureSample(trailTex, trailSamp, in.uv + vec2<f32>(0.0, px.y)).rgb;
+  let c4 = textureSample(trailTex, trailSamp, in.uv - vec2<f32>(0.0, px.y)).rgb;
+  let blur = c0 * 0.62 + (c1 + c2 + c3 + c4) * 0.095;
+  return vec4<f32>(blur * uf.decay, 1.0);
+}
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+@fragment
+fn fsPresent(in: QuadOut) -> @location(0) vec4<f32> {
+  let hdr = textureSample(trailTex, trailSamp, in.uv).rgb;
+  let centered = in.uv * 2.0 - vec2<f32>(1.0, 1.0);
+  let vig = 1.0 - dot(centered, centered) * 0.24;
+  let baseBg = vec3<f32>(0.015, 0.018, 0.032) + uf.colB.rgb * 0.018;
+  let mapped = aces((hdr * 1.42 + baseBg) * max(vig, 0.35));
+  let gamma = pow(mapped, vec3<f32>(0.92));
+  return vec4<f32>(gamma, 1.0);
+}
+`;
+
+  function seedParticles(count) {
+    const data = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 0.94;
+      data[i * 4] = Math.cos(a) * r;
+      data[i * 4 + 1] = Math.sin(a) * r;
+      data[i * 4 + 2] = 0;
+      data[i * 4 + 3] = 0;
+    }
+    return data;
+  }
+
+  function createWebGL2Fallback(canvas, state, signal, onReady) {
+    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+    if (!gl) {
+      const ctx2d = canvas.getContext("2d");
+      let raf = 0;
+      const pts = [];
+      for (let i = 0; i < 2400; i++) pts.push({ x: Math.random(), y: Math.random(), vx: 0, vy: 0 });
+      onReady("Canvas2D Fallback", 2400);
+      const step = ts => {
+        if (signal.aborted) return;
+        const w = canvas.width, h = canvas.height, t = ts * 0.001;
+        ctx2d.fillStyle = `rgba(6,8,14,${Math.max(0.03, 1 - state.decay)})`;
+        ctx2d.fillRect(0, 0, w, h);
+        ctx2d.globalCompositeOperation = "lighter";
+        const cA = state.pA, cB = state.pB;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const nx = p.x * state.turb * 3.1 + t * 0.3;
+          const ny = p.y * state.turb * 3.1 - t * 0.25;
+          const ang = Math.sin(nx) * Math.cos(ny) * 6.283;
+          p.vx = p.vx * 0.85 + Math.cos(ang) * 0.003 * state.speed;
+          p.vy = p.vy * 0.85 + Math.sin(ang) * 0.003 * state.speed;
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) { p.x = Math.random(); p.y = Math.random(); }
+          const mixv = (i % 64) / 64;
+          const r = Math.round((cA[0] * (1 - mixv) + cB[0] * mixv) * 255);
+          const g = Math.round((cA[1] * (1 - mixv) + cB[1] * mixv) * 255);
+          const b = Math.round((cA[2] * (1 - mixv) + cB[2] * mixv) * 255);
+          ctx2d.fillStyle = `rgba(${r},${g},${b},0.36)`;
+          ctx2d.fillRect(p.x * w, p.y * h, 1.8, 1.8);
+        }
+        ctx2d.globalCompositeOperation = "source-over";
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+      return { reseed() {}, cleanup() { cancelAnimationFrame(raf); } };
+    }
+
+    const COUNT = 36000;
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    };
+    const link = (vs, fs) => {
+      const p = gl.createProgram();
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      return p;
+    };
+    const quadVS = `#version 300 es
+      const vec2 pts[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
+      out vec2 vUv;
+      void main(){ vec2 p = pts[gl_VertexID]; vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+    const decayFS = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      uniform sampler2D uTex;
+      uniform vec2 uPx;
+      uniform float uDecay;
+      out vec4 oCol;
+      void main(){
+        vec3 c0 = texture(uTex, vUv).rgb;
+        vec3 c1 = texture(uTex, vUv + vec2(uPx.x, 0.0)).rgb;
+        vec3 c2 = texture(uTex, vUv - vec2(uPx.x, 0.0)).rgb;
+        vec3 c3 = texture(uTex, vUv + vec2(0.0, uPx.y)).rgb;
+        vec3 c4 = texture(uTex, vUv - vec2(0.0, uPx.y)).rgb;
+        oCol = vec4((c0 * 0.64 + (c1 + c2 + c3 + c4) * 0.09) * uDecay, 1.0);
+      }`;
+    const presentFS = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      uniform sampler2D uTex;
+      uniform vec3 uColB;
+      out vec4 oCol;
+      vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+      void main(){
+        vec3 hdr = texture(uTex, vUv).rgb;
+        vec2 c = vUv * 2.0 - 1.0;
+        float vig = max(1.0 - dot(c, c) * 0.24, 0.35);
+        vec3 bg = vec3(0.015, 0.018, 0.032) + uColB * 0.02;
+        oCol = vec4(pow(aces((hdr * 1.55 + bg) * vig), vec3(0.92)), 1.0);
+      }`;
+    const partVS = `#version 300 es
+      precision highp float;
+      layout(location=0) in vec4 aState;
+      uniform float uShift;
+      uniform vec3 uColA;
+      uniform vec3 uColB;
+      uniform vec3 uColC;
+      out vec3 vCol;
+      void main(){
+        vec2 pos = aState.xy;
+        vec2 vel = aState.zw;
+        float spd = clamp(length(vel) * 0.65, 0.0, 1.0);
+        float ang = atan(vel.y, vel.x) / 6.2831853 + 0.5;
+        float t = fract(ang + uShift + spd * 0.25);
+        vec3 col = mix(uColA, uColB, smoothstep(0.0, 0.55, t));
+        col = mix(col, uColC, smoothstep(0.45, 1.0, t));
+        vCol = col * (0.08 + spd * 0.22);
+        gl_Position = vec4(pos, 0.0, 1.0);
+        gl_PointSize = 1.65;
+      }`;
+    const partFS = `#version 300 es
+      precision highp float;
+      in vec3 vCol;
+      out vec4 oCol;
+      void main(){ oCol = vec4(vCol, 1.0); }`;
+
+    const decayProg = link(quadVS, decayFS);
+    const presentProg = link(quadVS, presentFS);
+    const partProg = link(partVS, partFS);
+
+    const data = seedParticles(COUNT);
+    const vbo = gl.createBuffer();
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    let fbos = [];
+    let texs = [];
+    let tw = 0, th = 0;
+    const rebuildTargets = (w, h) => {
+      fbos.forEach(f => gl.deleteFramebuffer(f));
+      texs.forEach(t => gl.deleteTexture(t));
+      fbos = []; texs = [];
+      tw = Math.max(2, w); th = Math.max(2, h);
+      for (let i = 0; i < 2; i++) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        texs.push(tex); fbos.push(fbo);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    };
+    rebuildTargets(canvas.width || 640, canvas.height || 360);
+
+    onReady("WebGL2 Fallback", COUNT);
+    let ping = 0, raf = 0, prev = performance.now();
+
+    const step = ts => {
+      if (signal.aborted) return;
+      const dt = Math.min((ts - prev) * 0.001, 0.033);
+      prev = ts;
+      const t = ts * 0.001;
+      if (canvas.width !== tw || canvas.height !== th) rebuildTargets(canvas.width, canvas.height);
+      const aspect = tw / Math.max(1, th);
+      const s = state.turb * 2.15;
+      const spd = state.speed;
+      const px = state.px * aspect;
+      const py = state.py;
+      const rad = Math.max(state.radius * Math.max(aspect, 1), 0.1);
+      const boost = 1.2 + state.pdown * 2.4;
+      const mode = state.mode;
+
+      for (let i = 0; i < COUNT; i++) {
+        const o = i * 4;
+        let x = data[o], y = data[o + 1], vx = data[o + 2], vy = data[o + 3];
+        const sx = x * aspect;
+        const a1 = Math.sin(sx * s + t * 0.42) * Math.cos(y * s - t * 0.35);
+        const a2 = Math.cos((sx + y) * s * 0.72 - t * 0.28);
+        const ang = (a1 + a2 * 0.65) * 4.2;
+        let fx = Math.cos(ang) * 0.92;
+        let fy = Math.sin(ang) * 0.92;
+
+        const dx = px - sx, dy = py - y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < rad * rad && d2 > 1e-5) {
+          const dist = Math.sqrt(d2);
+          const f = (1 - dist / rad);
+          const k = f * f * boost;
+          const nx = dx / dist, ny = dy / dist;
+          if (mode === 0) { fx += (-ny * 2.5 + nx * 0.5) * k; fy += (nx * 2.5 + ny * 0.5) * k; }
+          else if (mode === 1) { fx += nx * 2.8 * k; fy += ny * 2.8 * k; }
+          else { fx -= nx * 3.0 * k; fy -= ny * 3.0 * k; }
+        }
+        vx += (fx * spd - vx) * Math.min(dt * 4.5, 0.32);
+        vy += (fy * spd - vy) * Math.min(dt * 4.5, 0.32);
+        x += (vx / Math.max(aspect, 0.5)) * dt * 0.42;
+        y += vy * dt * 0.42;
+        if (x < -1.05 || x > 1.05 || y < -1.05 || y > 1.05 || Math.random() > 0.997) {
+          const ra = Math.random() * 6.2831853;
+          const rr = Math.sqrt(Math.random()) * 0.95;
+          x = Math.cos(ra) * rr; y = Math.sin(ra) * rr; vx = 0; vy = 0;
+        }
+        data[o] = x; data[o + 1] = y; data[o + 2] = vx; data[o + 3] = vy;
+      }
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+
+      const src = ping, dst = 1 - ping;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[dst]);
+      gl.viewport(0, 0, tw, th);
+      gl.disable(gl.BLEND);
+      gl.useProgram(decayProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texs[src]);
+      gl.uniform1i(gl.getUniformLocation(decayProg, "uTex"), 0);
+      gl.uniform2f(gl.getUniformLocation(decayProg, "uPx"), 1 / tw, 1 / th);
+      gl.uniform1f(gl.getUniformLocation(decayProg, "uDecay"), state.decay);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(partProg);
+      gl.uniform1f(gl.getUniformLocation(partProg, "uShift"), state.shift);
+      gl.uniform3fv(gl.getUniformLocation(partProg, "uColA"), state.pA);
+      gl.uniform3fv(gl.getUniformLocation(partProg, "uColB"), state.pB);
+      gl.uniform3fv(gl.getUniformLocation(partProg, "uColC"), state.pC);
+      gl.bindVertexArray(vao);
+      gl.drawArrays(gl.POINTS, 0, COUNT);
+      gl.bindVertexArray(null);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.disable(gl.BLEND);
+      gl.useProgram(presentProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texs[dst]);
+      gl.uniform1i(gl.getUniformLocation(presentProg, "uTex"), 0);
+      gl.uniform3fv(gl.getUniformLocation(presentProg, "uColB"), state.pB);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      ping = dst;
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+
+    return {
+      reseed() {
+        const fresh = seedParticles(COUNT);
+        data.set(fresh);
+      },
+      cleanup() {
+        cancelAnimationFrame(raf);
+        fbos.forEach(f => gl.deleteFramebuffer(f));
+        texs.forEach(t => gl.deleteTexture(t));
+        gl.deleteBuffer(vbo);
+        gl.deleteVertexArray(vao);
+        gl.deleteProgram(decayProg);
+        gl.deleteProgram(presentProg);
+        gl.deleteProgram(partProg);
+        const ext = gl.getExtension("WEBGL_lose_context");
+        if (ext) ext.loseContext();
+      }
+    };
+  }
+
+  async function createWebGPURenderer(canvas, state, signal, onReady) {
+    if (!navigator.gpu) return null;
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    if (!adapter || signal.aborted) return null;
+    const device = await adapter.requestDevice();
+    if (signal.aborted) { device.destroy(); return null; }
+
+    const context = canvas.getContext("webgpu");
+    if (!context) { device.destroy(); return null; }
+    const presentFormat = navigator.gpu.getPreferredCanvasFormat();
+    const trailFormat = "rgba16float";
+    context.configure({ device, format: presentFormat, alphaMode: "opaque" });
+
+    const COUNT = 131072;
+    const uniformData = new Float32Array(24);
+    const uniformBuf = device.createBuffer({
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+    const particleBuf = device.createBuffer({
+      size: COUNT * 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+    });
+    device.queue.writeBuffer(particleBuf, 0, seedParticles(COUNT));
+
+    const computeMod = device.createShaderModule({ code: COMPUTE_WGSL });
+    const particleMod = device.createShaderModule({ code: PARTICLE_WGSL });
+    const quadMod = device.createShaderModule({ code: QUAD_WGSL });
+
+    const computePipe = device.createComputePipeline({
+      layout: "auto",
+      compute: { module: computeMod, entryPoint: "main" }
+    });
+    const computeBG = device.createBindGroup({
+      layout: computePipe.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: particleBuf } }
+      ]
+    });
+
+    const decayPipe = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: quadMod, entryPoint: "vsQuad" },
+      fragment: { module: quadMod, entryPoint: "fsDecay", targets: [{ format: trailFormat }] },
+      primitive: { topology: "triangle-list" }
+    });
+
+    const particlePipe = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: particleMod, entryPoint: "vsParticle" },
+      fragment: {
+        module: particleMod,
+        entryPoint: "fsParticle",
+        targets: [{
+          format: trailFormat,
+          blend: {
+            color: { srcFactor: "one", dstFactor: "one", operation: "add" },
+            alpha: { srcFactor: "one", dstFactor: "one", operation: "add" }
+          }
+        }]
+      },
+      primitive: { topology: "point-list" }
+    });
+    const particleBG = device.createBindGroup({
+      layout: particlePipe.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: particleBuf } }
+      ]
+    });
+
+    const presentPipe = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: quadMod, entryPoint: "vsQuad" },
+      fragment: { module: quadMod, entryPoint: "fsPresent", targets: [{ format: presentFormat }] },
+      primitive: { topology: "triangle-list" }
+    });
+
+    const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+    let trailTexs = [];
+    let decayBGs = [];
+    let presentBGs = [];
+    let tw = 0, th = 0;
+
+    const rebuildTrails = (w, h) => {
+      trailTexs.forEach(t => t.destroy());
+      tw = Math.max(2, w); th = Math.max(2, h);
+      trailTexs = [0, 1].map(() => device.createTexture({
+        size: [tw, th],
+        format: trailFormat,
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
+      }));
+      decayBGs = [0, 1].map(i => device.createBindGroup({
+        layout: decayPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniformBuf } },
+          { binding: 1, resource: trailTexs[i].createView() },
+          { binding: 2, resource: sampler }
+        ]
+      }));
+      presentBGs = [0, 1].map(i => device.createBindGroup({
+        layout: presentPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniformBuf } },
+          { binding: 1, resource: trailTexs[i].createView() },
+          { binding: 2, resource: sampler }
+        ]
+      }));
+    };
+    rebuildTrails(canvas.width || 640, canvas.height || 360);
+
+    onReady("WebGPU Compute", COUNT);
+    let ping = 0, raf = 0, prev = performance.now();
+
+    const frame = ts => {
+      if (signal.aborted) return;
+      const dt = Math.min((ts - prev) * 0.001, 0.033);
+      prev = ts;
+      if (canvas.width !== tw || canvas.height !== th) rebuildTrails(canvas.width, canvas.height);
+
+      uniformData[0] = ts * 0.001;
+      uniformData[1] = dt;
+      uniformData[2] = tw / Math.max(1, th);
+      uniformData[3] = state.turb;
+      uniformData[4] = state.speed;
+      uniformData[5] = state.decay;
+      uniformData[6] = state.radius;
+      uniformData[7] = state.shift;
+      uniformData[8] = state.px;
+      uniformData[9] = state.py;
+      uniformData[10] = state.pdown;
+      uniformData[11] = state.mode;
+      uniformData[12] = state.pA[0]; uniformData[13] = state.pA[1]; uniformData[14] = state.pA[2]; uniformData[15] = 1;
+      uniformData[16] = state.pB[0]; uniformData[17] = state.pB[1]; uniformData[18] = state.pB[2]; uniformData[19] = 1;
+      uniformData[20] = state.pC[0]; uniformData[21] = state.pC[1]; uniformData[22] = state.pC[2]; uniformData[23] = 1;
+      device.queue.writeBuffer(uniformBuf, 0, uniformData);
+
+      const src = ping, dst = 1 - ping;
+      const enc = device.createCommandEncoder();
+
+      const cp = enc.beginComputePass();
+      cp.setPipeline(computePipe);
+      cp.setBindGroup(0, computeBG);
+      cp.dispatchWorkgroups(Math.ceil(COUNT / 128));
+      cp.end();
+
+      const tp = enc.beginRenderPass({
+        colorAttachments: [{
+          view: trailTexs[dst].createView(),
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0, g: 0, b: 0, a: 1 }
+        }]
+      });
+      tp.setPipeline(decayPipe);
+      tp.setBindGroup(0, decayBGs[src]);
+      tp.draw(3);
+      tp.setPipeline(particlePipe);
+      tp.setBindGroup(0, particleBG);
+      tp.draw(COUNT);
+      tp.end();
+
+      const pp = enc.beginRenderPass({
+        colorAttachments: [{
+          view: context.getCurrentTexture().createView(),
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.015, g: 0.018, b: 0.032, a: 1 }
+        }]
+      });
+      pp.setPipeline(presentPipe);
+      pp.setBindGroup(0, presentBGs[dst]);
+      pp.draw(3);
+      pp.end();
+
+      device.queue.submit([enc.finish()]);
+      ping = dst;
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    return {
+      reseed() {
+        device.queue.writeBuffer(particleBuf, 0, seedParticles(COUNT));
+      },
+      cleanup() {
+        cancelAnimationFrame(raf);
+        trailTexs.forEach(t => t.destroy());
+        uniformBuf.destroy();
+        particleBuf.destroy();
+        device.destroy();
+      }
+    };
+  }
+
+  window.ExhibitShell.register({
+    id: "webgpu",
+    number: "01",
+    discipline: "WebGPU",
+    title: "Chromatic Curl-Noise Field",
+    subtitle: "WGSL compute advection, HDR trail ping-pong, and interactive orbital force wells.",
+    hint: "Drag to stir · Hold to surge",
+    accentH: 32,
+    accentC: 0.17,
+    defaultPreset: "solar",
+    presets: PRESETS,
+    renderStage() {
+      return `<div class="gpu-root" style="position:absolute;inset:0;"></div>`;
+    },
+    renderControls(preset) {
+      const p = PRESETS[preset] || PRESETS.solar;
+      const modes = ["Vortex", "Attract", "Repel"];
+      return `
+        <div class="ctl-group">
+          <div class="ctl-actions" data-mode-group>
+            ${modes.map((m, i) => `<button type="button" class="ctl-chip${p.mode === i ? " active" : ""}" data-mode="${i}">${m}</button>`).join("")}
+          </div>
+          <div class="ctl-row">
+            <label for="gpu-turb">Turbulence</label><output data-out="turb">${p.turb.toFixed(2)}</output>
+            <input id="gpu-turb" type="range" min="0.8" max="4.2" step="0.05" value="${p.turb}" data-param="turb">
+          </div>
+          <div class="ctl-row">
+            <label for="gpu-speed">Flow Velocity</label><output data-out="speed">${p.speed.toFixed(2)}</output>
+            <input id="gpu-speed" type="range" min="0.3" max="2.0" step="0.05" value="${p.speed}" data-param="speed">
+          </div>
+          <div class="ctl-row">
+            <label for="gpu-decay">Trail Persistence</label><output data-out="decay">${p.decay.toFixed(3)}</output>
+            <input id="gpu-decay" type="range" min="0.90" max="0.985" step="0.001" value="${p.decay}" data-param="decay">
+          </div>
+          <div class="ctl-row">
+            <label for="gpu-radius">Well Radius</label><output data-out="radius">${p.radius.toFixed(2)}</output>
+            <input id="gpu-radius" type="range" min="0.12" max="0.65" step="0.01" value="${p.radius}" data-param="radius">
+          </div>
+          <div class="ctl-row">
+            <label for="gpu-shift">Spectral Phase</label><output data-out="shift">${p.shift.toFixed(2)}</output>
+            <input id="gpu-shift" type="range" min="0" max="1" step="0.01" value="${p.shift}" data-param="shift">
+          </div>
+          <div class="ctl-actions">
+            <button type="button" class="ctl-chip" data-reseed>Reseed Particles</button>
+          </div>
+        </div>
+      `;
+    },
+    mount(host, controlsEl, preset, signal, shell) {
+      const p = PRESETS[preset] || PRESETS.solar;
+      const state = {
+        turb: p.turb, speed: p.speed, decay: p.decay, radius: p.radius, shift: p.shift,
+        mode: p.mode, pA: [...p.pA], pB: [...p.pB], pC: [...p.pC],
+        px: 0, py: 0, pdown: 0
+      };
+      const slot = host.querySelector(".gpu-root");
+      const shadow = slot.shadowRoot || slot.attachShadow({ mode: "open" });
+      shadow.innerHTML = `<style>:host{position:absolute;inset:0;display:block}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}</style><canvas></canvas>`;
+      const canvas = shadow.querySelector("canvas");
+
+      const resize = () => {
+        const rect = slot.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        canvas.width = Math.max(2, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(2, Math.floor(rect.height * dpr));
+      };
+      resize();
+      const ro = new ResizeObserver(resize);
+      ro.observe(slot);
+
+      const updatePointer = e => {
+        const rect = canvas.getBoundingClientRect();
+        state.px = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+        state.py = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
+      };
+      canvas.addEventListener("pointermove", updatePointer, { signal });
+      canvas.addEventListener("pointerdown", e => { updatePointer(e); state.pdown = 1; }, { signal });
+      window.addEventListener("pointerup", () => { state.pdown = 0; }, { signal });
+
+      let backendLabel = "Booting…";
+      let particleCount = 0;
+      let runner = null;
+      const modeNames = ["Vortex", "Attract", "Repel"];
+      const refreshTelemetry = () => {
+        shell.setTelemetry([
+          ["Backend", backendLabel],
+          ["Particles", particleCount ? particleCount.toLocaleString() : "—"],
+          ["Field", modeNames[state.mode]],
+          ["Decay", (state.decay * 100).toFixed(1) + "%"]
+        ]);
+      };
+      refreshTelemetry();
+
+      const onReady = (label, count) => {
+        backendLabel = label;
+        particleCount = count;
+        refreshTelemetry();
+      };
+
+      (async () => {
+        try {
+          runner = await createWebGPURenderer(canvas, state, signal, onReady);
+        } catch (_) {
+          runner = null;
+        }
+        if (!runner && !signal.aborted) {
+          runner = createWebGL2Fallback(canvas, state, signal, onReady);
+        }
+      })();
+
+      const bindControls = root => {
+        if (!root) return;
+        root.querySelectorAll("input[data-param]").forEach(inp => {
+          inp.oninput = () => {
+            const k = inp.dataset.param;
+            state[k] = parseFloat(inp.value);
+            const out = root.querySelector(`output[data-out="${k}"]`);
+            if (out) out.textContent = k === "decay" ? state[k].toFixed(3) : state[k].toFixed(2);
+            refreshTelemetry();
+          };
+        });
+        root.querySelectorAll("button[data-mode]").forEach(btn => {
+          btn.onclick = () => {
+            state.mode = Number(btn.dataset.mode);
+            root.querySelectorAll("button[data-mode]").forEach(b => b.classList.toggle("active", b === btn));
+            refreshTelemetry();
+          };
+        });
+        const reseedBtn = root.querySelector("button[data-reseed]");
+        if (reseedBtn) reseedBtn.onclick = () => { if (runner) runner.reseed(); shell.toast("Particle field reseeded"); };
+      };
+
+      const applyPreset = (name, root) => {
+        const np = PRESETS[name];
+        if (!np) return;
+        state.turb = np.turb; state.speed = np.speed; state.decay = np.decay;
+        state.radius = np.radius; state.shift = np.shift; state.mode = np.mode;
+        state.pA = [...np.pA]; state.pB = [...np.pB]; state.pC = [...np.pC];
+        bindControls(root);
+        refreshTelemetry();
+      };
+
+      bindControls(controlsEl);
+      return {
+        bindControls,
+        applyPreset,
+        cleanup() {
+          ro.disconnect();
+          if (runner && runner.cleanup) runner.cleanup();
+        }
+      };
+    }
+  });
+})();
+</script>
+<script id="exhibit-svg">
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const PRESETS = {
+    brass: { label: "Royal Brass", lat: 51.5, speed: 12, epoch: 9850, gears: true, tympanum: true, orbits: true, rete: true, p1: "#e6c37a", p2: "#9c7432", p3: "#20170c", glow: "#ffcf70", bgA: "#14100a", bgB: "#060609" },
+    celestial: { label: "Blued Steel", lat: 35.0, speed: 24, epoch: 10240, gears: true, tympanum: true, orbits: true, rete: true, p1: "#9ed6ff", p2: "#4a7eb8", p3: "#0c1828", glow: "#6ad8ff", bgA: "#0a1322", bgB: "#04060c" },
+    eclipse: { label: "Syzygy Gold", lat: 30.0, speed: 5, epoch: 9912, gears: true, tympanum: false, orbits: true, rete: true, p1: "#f5a97f", p2: "#994538", p3: "#1d0d10", glow: "#ff7a5c", bgA: "#170b0f", bgB: "#050508" },
+    blueprint: { label: "Cyanotype", lat: 64.1, speed: 38, epoch: 11200, gears: true, tympanum: true, orbits: true, rete: false, p1: "#8cf5e8", p2: "#2e8b90", p3: "#071d22", glow: "#55ffe8", bgA: "#061920", bgB: "#03090e" }
+  };
+
+  const PLANETS = [
+    { name: "Mercury", r: 94, period: 87.97, l0: 252.25, size: 4.5, col: "#d5c7b2" },
+    { name: "Venus", r: 136, period: 224.70, l0: 181.98, size: 6.2, col: "#f7d99c" },
+    { name: "Earth", r: 184, period: 365.256, l0: 100.46, size: 6.8, col: "#66c2ff", moon: true },
+    { name: "Mars", r: 234, period: 686.98, l0: 355.45, size: 5.4, col: "#f07c5a" },
+    { name: "Jupiter", r: 294, period: 4332.59, l0: 34.40, size: 9.8, col: "#e8b982" },
+    { name: "Saturn", r: 354, period: 10759.22, l0: 49.94, size: 8.4, col: "#e5d19b", ring: true }
+  ];
+
+  const ZODIAC = ["ARIES", "TAURUS", "GEMINI", "CANCER", "LEO", "VIRGO", "LIBRA", "SCORPIO", "SAGITTARIUS", "CAPRICORN", "AQUARIUS", "PISCES"];
+  const STARS = [
+    { n: "Sirius", a: 101.3, r: 280 }, { n: "Vega", a: 279.2, r: 175 },
+    { n: "Arcturus", a: 213.9, r: 215 }, { n: "Capella", a: 79.2, r: 145 },
+    { n: "Rigel", a: 78.6, r: 305 }, { n: "Aldebaran", a: 68.9, r: 238 },
+    { n: "Altair", a: 297.7, r: 252 }, { n: "Spica", a: 201.3, r: 298 },
+    { n: "Antares", a: 247.4, r: 328 }, { n: "Regulus", a: 152.1, r: 242 }
+  ];
+
+  function el(tag, attrs) {
+    const node = document.createElementNS(NS, tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  }
+
+  function gearPath(teeth, rOut, rIn, holeR, spokes) {
+    let d = "";
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.18;
+      const a2 = a0 + step * 0.32;
+      const a3 = a0 + step * 0.56;
+      const a4 = a0 + step * 0.70;
+      const pts = [
+        [Math.cos(a0) * rIn, Math.sin(a0) * rIn],
+        [Math.cos(a1) * rIn, Math.sin(a1) * rIn],
+        [Math.cos(a2) * rOut, Math.sin(a2) * rOut],
+        [Math.cos(a3) * rOut, Math.sin(a3) * rOut],
+        [Math.cos(a4) * rIn, Math.sin(a4) * rIn]
+      ];
+      d += (i === 0 ? "M" : "L") + pts.map(p => p[0].toFixed(2) + "," + p[1].toFixed(2)).join("L");
+    }
+    d += "Z";
+    if (holeR > 0) {
+      d += ` M ${holeR},0 A ${holeR},${holeR} 0 1,0 ${-holeR},0 A ${holeR},${holeR} 0 1,0 ${holeR},0 Z`;
+    }
+    if (spokes > 0) {
+      const rCutIn = holeR + 10;
+      const rCutOut = rIn - 11;
+      if (rCutOut > rCutIn + 8) {
+        const sw = (Math.PI * 2) / spokes;
+        for (let s = 0; s < spokes; s++) {
+          const b0 = s * sw + 0.14;
+          const b1 = (s + 1) * sw - 0.14;
+          const x0 = Math.cos(b0) * rCutIn, y0 = Math.sin(b0) * rCutIn;
+          const x1 = Math.cos(b0) * rCutOut, y1 = Math.sin(b0) * rCutOut;
+          const x2 = Math.cos(b1) * rCutOut, y2 = Math.sin(b1) * rCutOut;
+          const x3 = Math.cos(b1) * rCutIn, y3 = Math.sin(b1) * rCutIn;
+          d += ` M ${x0.toFixed(1)},${y0.toFixed(1)} L ${x1.toFixed(1)},${y1.toFixed(1)} A ${rCutOut},${rCutOut} 0 0,1 ${x2.toFixed(1)},${y2.toFixed(1)} L ${x3.toFixed(1)},${y3.toFixed(1)} A ${rCutIn},${rCutIn} 0 0,0 ${x0.toFixed(1)},${y0.toFixed(1)} Z`;
+        }
+      }
+    }
+    return d;
+  }
+
+  function buildTympanum(group, latDeg, strokeCol) {
+    group.innerHTML = "";
+    const lat = (latDeg * Math.PI) / 180;
+    const R = 392;
+    const zenithY = -R * Math.tan((Math.PI / 4) - lat / 2) * 0.42;
+    group.appendChild(el("circle", { cx: 0, cy: 0, r: R, fill: "none", stroke: strokeCol, "stroke-opacity": 0.22, "stroke-width": 1 }));
+    group.appendChild(el("circle", { cx: 0, cy: 0, r: R * 0.65, fill: "none", stroke: strokeCol, "stroke-opacity": 0.16, "stroke-dasharray": "4 6" }));
+    group.appendChild(el("circle", { cx: 0, cy: 0, r: R * 0.37, fill: "none", stroke: strokeCol, "stroke-opacity": 0.16, "stroke-dasharray": "3 5" }));
+    for (let alt = 10; alt <= 80; alt += 10) {
+      const k = (90 - alt) / 90;
+      const rad = R * (0.12 + k * 0.86);
+      const cy = zenithY * (1 - k * 0.65) - (1 - k) * 18;
+      group.appendChild(el("circle", {
+        cx: 0, cy: cy.toFixed(1), r: rad.toFixed(1),
+        fill: "none", stroke: strokeCol, "stroke-opacity": alt === 30 || alt === 60 ? 0.26 : 0.12,
+        "stroke-width": alt === 30 ? 1.1 : 0.7
+      }));
+    }
+    for (let az = -75; az <= 75; az += 15) {
+      const a = (az * Math.PI) / 180;
+      const x2 = Math.sin(a) * R;
+      const y2 = Math.cos(a) * R;
+      const cx = Math.sin(a) * R * 0.55;
+      const cy = zenithY * 0.5;
+      group.appendChild(el("path", {
+        d: `M 0,${zenithY.toFixed(1)} Q ${cx.toFixed(1)},${cy.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`,
+        fill: "none", stroke: strokeCol, "stroke-opacity": az === 0 ? 0.32 : 0.11, "stroke-width": 0.8
+      }));
+    }
+    group.appendChild(el("circle", { cx: 0, cy: zenithY.toFixed(1), r: 3.2, fill: strokeCol, "fill-opacity": 0.75 }));
+  }
+
+  function buildStaticAstrolabe(svg, state) {
+    svg.innerHTML = "";
+    const defs = el("defs");
+    defs.innerHTML = `
+      <radialGradient id="ast-bg" cx="50%" cy="46%" r="58%">
+        <stop offset="0%" stop-color="var(--bg-a)"/>
+        <stop offset="100%" stop-color="var(--bg-b)"/>
+      </radialGradient>
+      <radialGradient id="ast-sun" cx="42%" cy="40%" r="58%">
+        <stop offset="0%" stop-color="#fff9dc"/>
+        <stop offset="45%" stop-color="var(--glow)"/>
+        <stop offset="100%" stop-color="var(--p2)" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="ast-brass" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="var(--p1)"/>
+        <stop offset="50%" stop-color="var(--p2)"/>
+        <stop offset="100%" stop-color="var(--p1)"/>
+      </linearGradient>
+      <linearGradient id="ast-plate" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--p3)" stop-opacity="0.92"/>
+        <stop offset="100%" stop-color="#05060a" stop-opacity="0.98"/>
+      </linearGradient>
+      <filter id="ast-glow" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="4.5" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <filter id="ast-bevel" x="-15%" y="-15%" width="130%" height="130%">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="b"/>
+        <feSpecularLighting in="b" surfaceScale="3" specularConstant="0.7" specularExponent="22" lighting-color="#ffffff" result="spec">
+          <fePointLight x="-260" y="-320" z="240"/>
+        </feSpecularLighting>
+        <feComposite in="spec" in2="SourceAlpha" operator="in" result="specOut"/>
+        <feComposite in="SourceGraphic" in2="specOut" operator="arithmetic" k1="0" k2="1" k3="0.45" k4="0"/>
+      </filter>
+      <clipPath id="tymp-clip"><circle cx="0" cy="0" r="392"/></clipPath>
+      <clipPath id="moon-clip"><circle cx="0" cy="0" r="18"/></clipPath>
+      <path id="zodiac-arc" d="M 0,-432 A 432,432 0 1,1 -0.1,-432"/>
+      <path id="inner-arc" d="M 0,-404 A 404,404 0 1,1 -0.1,-404"/>
+    `;
+    svg.appendChild(defs);
+
+    svg.appendChild(el("rect", { x: -600, y: -600, width: 1200, height: 1200, fill: "url(#ast-bg)" }));
+
+    const mater = el("g", { class: "mater" });
+    mater.appendChild(el("circle", { cx: 0, cy: 0, r: 468, fill: "url(#ast-plate)", stroke: "url(#ast-brass)", "stroke-width": 4.5, filter: "url(#ast-bevel)" }));
+    mater.appendChild(el("circle", { cx: 0, cy: 0, r: 452, fill: "none", stroke: "var(--p1)", "stroke-opacity": 0.45, "stroke-width": 1.1 }));
+    mater.appendChild(el("circle", { cx: 0, cy: 0, r: 416, fill: "none", stroke: "var(--p1)", "stroke-opacity": 0.55, "stroke-width": 1.4 }));
+    mater.appendChild(el("circle", { cx: 0, cy: 0, r: 392, fill: "none", stroke: "var(--p2)", "stroke-opacity": 0.7, "stroke-width": 1.8 }));
+
+    const throne = el("path", {
+      d: "M -58,-464 C -36,-488 -26,-510 0,-510 C 26,-510 36,-488 58,-464 C 30,-470 -30,-470 -58,-464 Z",
+      fill: "url(#ast-brass)", "fill-opacity": 0.35, stroke: "var(--p1)", "stroke-width": 1.4
+    });
+    mater.appendChild(throne);
+    mater.appendChild(el("circle", { cx: 0, cy: -492, r: 8, fill: "none", stroke: "var(--p1)", "stroke-width": 2 }));
+
+    const ticks = el("g", { stroke: "var(--p1)" });
+    for (let deg = 0; deg < 360; deg += 1) {
+      const a = ((deg - 90) * Math.PI) / 180;
+      const is30 = deg % 30 === 0;
+      const is10 = deg % 10 === 0;
+      const is5 = deg % 5 === 0;
+      const r0 = is30 ? 416 : is10 ? 434 : is5 ? 440 : 445;
+      const r1 = 452;
+      ticks.appendChild(el("line", {
+        x1: (Math.cos(a) * r0).toFixed(1), y1: (Math.sin(a) * r0).toFixed(1),
+        x2: (Math.cos(a) * r1).toFixed(1), y2: (Math.sin(a) * r1).toFixed(1),
+        "stroke-width": is30 ? 1.5 : is10 ? 1.0 : 0.55,
+        "stroke-opacity": is30 ? 0.9 : is10 ? 0.65 : 0.32
+      }));
+      if (deg % 30 === 0) {
+        const lx = Math.cos(a) * 403;
+        const ly = Math.sin(a) * 403;
+        const tx = el("text", {
+          x: lx.toFixed(1), y: (ly + 3.5).toFixed(1),
+          "text-anchor": "middle", fill: "var(--p1)", "fill-opacity": 0.72,
+          "font-size": 9.5, "font-family": "ui-monospace, monospace"
+        });
+        tx.textContent = String(deg).padStart(3, "0") + "°";
+        ticks.appendChild(tx);
+      }
+    }
+    mater.appendChild(ticks);
+
+    const zodiacTxt = el("text", { fill: "var(--p1)", "fill-opacity": 0.78, "font-size": 10.5, "letter-spacing": 3.4, "font-family": "ui-serif, Georgia, serif" });
+    const tp = el("textPath", { href: "#zodiac-arc", startOffset: "1.8%" });
+    tp.textContent = ZODIAC.map(z => z.padEnd(13, " ")).join("  ·  ");
+    zodiacTxt.appendChild(tp);
+    mater.appendChild(zodiacTxt);
+    svg.appendChild(mater);
+
+    const tympLayer = el("g", { id: "layer-tympanum", "clip-path": "url(#tymp-clip)" });
+    svg.appendChild(tympLayer);
+
+    const gearLayer = el("g", { id: "layer-gears" });
+    const sunGear = el("path", { id: "gear-sun", d: gearPath(32, 82, 71, 20, 6), fill: "var(--p2)", "fill-opacity": 0.22, stroke: "var(--p1)", "stroke-opacity": 0.65, "stroke-width": 1.1, "fill-rule": "evenodd" });
+    gearLayer.appendChild(sunGear);
+    const satCoords = [
+      { id: "gear-s0", ang: 0, dist: 141, teeth: 24, rOut: 64, rIn: 54 },
+      { id: "gear-s1", ang: 120, dist: 141, teeth: 24, rOut: 64, rIn: 54 },
+      { id: "gear-s2", ang: 240, dist: 141, teeth: 24, rOut: 64, rIn: 54 }
+    ];
+    satCoords.forEach(s => {
+      const rad = (s.ang * Math.PI) / 180;
+      const wrap = el("g", { transform: `translate(${(Math.cos(rad) * s.dist).toFixed(1)},${(Math.sin(rad) * s.dist).toFixed(1)})` });
+      wrap.appendChild(el("path", {
+        id: s.id, d: gearPath(s.teeth, s.rOut, s.rIn, 14, 5),
+        fill: "var(--p2)", "fill-opacity": 0.16, stroke: "var(--p1)", "stroke-opacity": 0.5, "stroke-width": 0.95, "fill-rule": "evenodd"
+      }));
+      gearLayer.appendChild(wrap);
+    });
+    const outerRingGear = el("path", {
+      id: "gear-ring", d: gearPath(72, 224, 214, 198, 0),
+      fill: "none", stroke: "var(--p1)", "stroke-opacity": 0.34, "stroke-width": 1
+    });
+    gearLayer.appendChild(outerRingGear);
+    svg.appendChild(gearLayer);
+
+    const orbitsLayer = el("g", { id: "layer-orbits" });
+    PLANETS.forEach(pl => {
+      orbitsLayer.appendChild(el("circle", {
+        cx: 0, cy: 0, r: pl.r, fill: "none", stroke: "var(--p1)", "stroke-opacity": 0.24, "stroke-width": 0.9,
+        "stroke-dasharray": pl.ring ? "6 4" : "none"
+      }));
+    });
+    const conjGroup = el("g", { id: "conjunction-lines", filter: "url(#ast-glow)" });
+    orbitsLayer.appendChild(conjGroup);
+    const bodiesGroup = el("g", { id: "planet-bodies" });
+    PLANETS.forEach(pl => {
+      const g = el("g", { id: "pl-" + pl.name });
+      if (pl.ring) {
+        g.appendChild(el("ellipse", { cx: 0, cy: 0, rx: 17, ry: 6, fill: "none", stroke: pl.col, "stroke-opacity": 0.78, "stroke-width": 1.6, transform: "rotate(-24)" }));
+      }
+      g.appendChild(el("circle", { cx: 0, cy: 0, r: pl.size * 1.9, fill: pl.col, "fill-opacity": 0.16, filter: "url(#ast-glow)" }));
+      g.appendChild(el("circle", { cx: 0, cy: 0, r: pl.size, fill: pl.col, stroke: "#05060a", "stroke-width": 0.9 }));
+      const lb = el("text", { x: pl.size + 5, y: 3, fill: "var(--p1)", "fill-opacity": 0.72, "font-size": 8.5, "font-family": "ui-monospace, monospace" });
+      lb.textContent = pl.name.slice(0, 3).toUpperCase();
+      g.appendChild(lb);
+      if (pl.moon) {
+        g.appendChild(el("circle", { cx: 0, cy: 0, r: 21, fill: "none", stroke: "#9ed6ff", "stroke-opacity": 0.35, "stroke-width": 0.7 }));
+        g.appendChild(el("circle", { id: "earth-moon", cx: 21, cy: 0, r: 2.6, fill: "#eef5ff", filter: "url(#ast-glow)" }));
+      }
+      bodiesGroup.appendChild(g);
+    });
+    orbitsLayer.appendChild(bodiesGroup);
+    svg.appendChild(orbitsLayer);
+
+    const reteLayer = el("g", { id: "layer-rete" });
+    reteLayer.appendChild(el("circle", { cx: 0, cy: -52, r: 258, fill: "none", stroke: "url(#ast-brass)", "stroke-width": 6, "stroke-opacity": 0.62, filter: "url(#ast-bevel)" }));
+    reteLayer.appendChild(el("circle", { cx: 0, cy: -52, r: 252, fill: "none", stroke: "var(--p1)", "stroke-opacity": 0.38, "stroke-width": 0.8 }));
+    STARS.forEach(st => {
+      const a = (st.a * Math.PI) / 180;
+      const sx = Math.cos(a) * st.r;
+      const sy = Math.sin(a) * st.r;
+      const bx = Math.cos(a - 0.08) * (st.r - 22);
+      const by = Math.sin(a - 0.08) * (st.r - 22);
+      const cx = Math.cos(a + 0.08) * (st.r - 22);
+      const cy = Math.sin(a + 0.08) * (st.r - 22);
+      reteLayer.appendChild(el("path", {
+        d: `M ${bx.toFixed(1)},${by.toFixed(1)} Q ${((bx + sx) / 2).toFixed(1)},${((by + sy) / 2).toFixed(1)} ${sx.toFixed(1)},${sy.toFixed(1)} L ${cx.toFixed(1)},${cy.toFixed(1)} Z`,
+        fill: "var(--p1)", "fill-opacity": 0.42, stroke: "var(--p1)", "stroke-width": 0.6
+      }));
+      reteLayer.appendChild(el("circle", { cx: sx.toFixed(1), cy: sy.toFixed(1), r: 2.3, fill: "#ffffff", filter: "url(#ast-glow)" }));
+      const tx = el("text", { x: (sx + 6).toFixed(1), y: (sy - 4).toFixed(1), fill: "var(--p1)", "fill-opacity": 0.62, "font-size": 8, "font-family": "ui-serif, Georgia, serif", "font-style": "italic" });
+      tx.textContent = st.n;
+      reteLayer.appendChild(tx);
+    });
+    svg.appendChild(reteLayer);
+
+    const alidade = el("g", { id: "alidade-rule" });
+    alidade.appendChild(el("path", {
+      d: "M -446,0 L -392,-8 L -28,-6 L -20,-13 L 20,-13 L 28,-6 L 392,-8 L 446,0 L 392,8 L 28,6 L 20,13 L -20,13 L -28,6 L -392,8 Z",
+      fill: "url(#ast-brass)", "fill-opacity": 0.28, stroke: "var(--p1)", "stroke-width": 1.25
+    }));
+    alidade.appendChild(el("line", { x1: -446, y1: 0, x2: 446, y2: 0, stroke: "var(--glow)", "stroke-opacity": 0.7, "stroke-width": 0.9 }));
+    svg.appendChild(alidade);
+
+    const sunCore = el("g");
+    sunCore.appendChild(el("circle", { cx: 0, cy: 0, r: 42, fill: "url(#ast-sun)", filter: "url(#ast-glow)" }));
+    sunCore.appendChild(el("circle", { cx: 0, cy: 0, r: 14, fill: "#fff7d1", stroke: "var(--p1)", "stroke-width": 1.6 }));
+    sunCore.appendChild(el("circle", { cx: 0, cy: 0, r: 4.5, fill: "#130f09" }));
+    svg.appendChild(sunCore);
+
+    const moonDial = el("g", { transform: "translate(370, -370)" });
+    moonDial.appendChild(el("circle", { cx: 0, cy: 0, r: 28, fill: "rgba(5,6,10,0.82)", stroke: "var(--p1)", "stroke-width": 1.2 }));
+    moonDial.appendChild(el("circle", { cx: 0, cy: 0, r: 18, fill: "#151822" }));
+    const moonLit = el("path", { id: "moon-lit-path", d: "", fill: "#f4f2e8", "clip-path": "url(#moon-clip)" });
+    moonDial.appendChild(moonLit);
+    const moonLbl = el("text", { y: 40, "text-anchor": "middle", fill: "var(--p1)", "font-size": 8.5, "font-family": "ui-monospace, monospace" });
+    moonLbl.textContent = "LUNAR PHASE";
+    moonDial.appendChild(moonLbl);
+    svg.appendChild(moonDial);
+
+    buildTympanum(tympLayer, state.lat, "var(--p1)");
+  }
+
+  function moonPhasePath(phase) {
+    const r = 18;
+    const k = Math.cos(phase * Math.PI * 2);
+    const rx = Math.abs(k) * r;
+    const waxing = phase < 0.5;
+    const sweepOuter = waxing ? 1 : 0;
+    const sweepInner = (waxing ? (k > 0 ? 0 : 1) : (k > 0 ? 1 : 0));
+    return `M 0,${-r} A ${r},${r} 0 0,${sweepOuter} 0,${r} A ${rx.toFixed(2)},${r} 0 0,${sweepInner} 0,${-r} Z`;
+  }
+
+  window.ExhibitShell.register({
+    id: "svg",
+    number: "02",
+    discipline: "SVG",
+    title: "Kinetic Astrolabe & Orrery",
+    subtitle: "Procedural involute gear horology, stereographic tympanum projection, and epicyclic planetary mechanics.",
+    hint: "Drag ring to aim alidade",
+    accentH: 52,
+    accentC: 0.14,
+    defaultPreset: "brass",
+    presets: PRESETS,
+    renderStage() {
+      return `<div class="svg-root" style="position:absolute;inset:0;"></div>`;
+    },
+    renderControls(preset) {
+      const p = PRESETS[preset] || PRESETS.brass;
+      return `
+        <div class="ctl-group">
+          <div class="ctl-row">
+            <label for="svg-speed">Time Dilation (d/s)</label><output data-out="speed">${p.speed.toFixed(0)} d/s</output>
+            <input id="svg-speed" type="range" min="-60" max="120" step="1" value="${p.speed}" data-param="speed">
+          </div>
+          <div class="ctl-row">
+            <label for="svg-lat">Observer Latitude</label><output data-out="lat">${p.lat.toFixed(1)}°</output>
+            <input id="svg-lat" type="range" min="-60" max="75" step="0.5" value="${p.lat}" data-param="lat">
+          </div>
+          <div class="ctl-row">
+            <label for="svg-epoch">Epoch Offset (J2000)</label><output data-out="epoch">${Math.round(p.epoch)} d</output>
+            <input id="svg-epoch" type="range" min="0" max="20000" step="10" value="${p.epoch}" data-param="epoch">
+          </div>
+          <div class="ctl-actions">
+            <button type="button" class="ctl-chip${p.gears ? " active" : ""}" data-layer="gears">Gears</button>
+            <button type="button" class="ctl-chip${p.tympanum ? " active" : ""}" data-layer="tympanum">Tympanum</button>
+            <button type="button" class="ctl-chip${p.orbits ? " active" : ""}" data-layer="orbits">Orbits</button>
+            <button type="button" class="ctl-chip${p.rete ? " active" : ""}" data-layer="rete">Rete</button>
+          </div>
+        </div>
+      `;
+    },
+    mount(host, controlsEl, preset, signal, shell) {
+      const p = PRESETS[preset] || PRESETS.brass;
+      const state = {
+        lat: p.lat, speed: p.speed, epoch: p.epoch,
+        gears: p.gears, tympanum: p.tympanum, orbits: p.orbits, rete: p.rete,
+        alidadeDeg: -28, dragging: false
+      };
+
+      const slot = host.querySelector(".svg-root");
+      const shadow = slot.shadowRoot || slot.attachShadow({ mode: "open" });
+      shadow.innerHTML = `<style>:host{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}svg{width:100%;height:100%;display:block;user-select:none;cursor:grab}svg:active{cursor:grabbing}</style><svg viewBox="-525 -525 1050 1050" preserveAspectRatio="xMidYMid meet"></svg>`;
+      const svg = shadow.querySelector("svg");
+
+      const applyTheme = cfg => {
+        svg.style.setProperty("--p1", cfg.p1);
+        svg.style.setProperty("--p2", cfg.p2);
+        svg.style.setProperty("--p3", cfg.p3);
+        svg.style.setProperty("--glow", cfg.glow);
+        svg.style.setProperty("--bg-a", cfg.bgA);
+        svg.style.setProperty("--bg-b", cfg.bgB);
+      };
+      applyTheme(p);
+      buildStaticAstrolabe(svg, state);
+
+      const syncLayers = () => {
+        svg.querySelector("#layer-gears").style.display = state.gears ? "" : "none";
+        svg.querySelector("#layer-tympanum").style.display = state.tympanum ? "" : "none";
+        svg.querySelector("#layer-orbits").style.display = state.orbits ? "" : "none";
+        svg.querySelector("#layer-rete").style.display = state.rete ? "" : "none";
+      };
+      syncLayers();
+
+      const setAngleFromEvent = e => {
+        const rect = svg.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        state.alidadeDeg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
+      };
+      svg.addEventListener("pointerdown", e => { state.dragging = true; setAngleFromEvent(e); }, { signal });
+      window.addEventListener("pointermove", e => { if (state.dragging) setAngleFromEvent(e); }, { signal });
+      window.addEventListener("pointerup", () => { state.dragging = false; }, { signal });
+
+      let days = state.epoch;
+      let last = performance.now();
+      let telTick = 0;
+      let raf = 0;
+
+      const frame = ts => {
+        if (signal.aborted) return;
+        const dt = Math.min((ts - last) * 0.001, 0.05);
+        last = ts;
+        days += state.speed * dt;
+
+        const sunAngle = (days * 1.35) % 360;
+        svg.querySelector("#gear-sun").setAttribute("transform", `rotate(${sunAngle.toFixed(2)})`);
+        const satAngle = (-sunAngle * (32 / 24)) % 360;
+        for (let i = 0; i < 3; i++) {
+          svg.querySelector("#gear-s" + i).setAttribute("transform", `rotate(${satAngle.toFixed(2)})`);
+        }
+        svg.querySelector("#gear-ring").setAttribute("transform", `rotate(${(sunAngle * 0.25).toFixed(2)})`);
+        svg.querySelector("#layer-rete").setAttribute("transform", `rotate(${((days * 0.9856) % 360).toFixed(2)})`);
+        svg.querySelector("#alidade-rule").setAttribute("transform", `rotate(${state.alidadeDeg.toFixed(2)})`);
+
+        const positions = [];
+        PLANETS.forEach(pl => {
+          const lon = ((pl.l0 + (360 / pl.period) * days) % 360 + 360) % 360;
+          const rad = ((lon - 90) * Math.PI) / 180;
+          const x = Math.cos(rad) * pl.r;
+          const y = Math.sin(rad) * pl.r;
+          const node = svg.querySelector("#pl-" + pl.name);
+          node.setAttribute("transform", `translate(${x.toFixed(2)},${y.toFixed(2)})`);
+          positions.push({ name: pl.name, lon, x, y });
+          if (pl.moon) {
+            const mAng = ((days / 29.530588) * Math.PI * 2);
+            const mNode = svg.querySelector("#earth-moon");
+            mNode.setAttribute("cx", (Math.cos(mAng) * 21).toFixed(2));
+            mNode.setAttribute("cy", (Math.sin(mAng) * 21).toFixed(2));
+          }
+        });
+
+        const conjEl = svg.querySelector("#conjunction-lines");
+        conjEl.innerHTML = "";
+        let conjCount = 0;
+        for (let i = 0; i < positions.length; i++) {
+          for (let j = i + 1; j < positions.length; j++) {
+            let diff = Math.abs(positions[i].lon - positions[j].lon);
+            if (diff > 180) diff = 360 - diff;
+            if (diff < 11) {
+              conjCount++;
+              conjEl.appendChild(el("line", {
+                x1: positions[i].x.toFixed(1), y1: positions[i].y.toFixed(1),
+                x2: positions[j].x.toFixed(1), y2: positions[j].y.toFixed(1),
+                stroke: "var(--glow)", "stroke-width": 1.4, "stroke-opacity": (1 - diff / 11).toFixed(2)
+              }));
+            }
+          }
+        }
+
+        const moonPhase = (((days % 29.530588) + 29.530588) % 29.530588) / 29.530588;
+        svg.querySelector("#moon-lit-path").setAttribute("d", moonPhasePath(moonPhase));
+
+        if (ts - telTick > 180) {
+          telTick = ts;
+          const illum = Math.round((1 - Math.cos(moonPhase * Math.PI * 2)) * 50);
+          const normAl = (((state.alidadeDeg + 90) % 360) + 360) % 360;
+          shell.setTelemetry([
+            ["JD", (2451545.0 + days).toFixed(1)],
+            ["Alidade", normAl.toFixed(1) + "°"],
+            ["Lunar", illum + "%"],
+            ["Conjunctions", String(conjCount)]
+          ]);
+        }
+        raf = requestAnimationFrame(frame);
+      };
+      raf = requestAnimationFrame(frame);
+
+      const bindControls = root => {
+        if (!root) return;
+        root.querySelectorAll("input[data-param]").forEach(inp => {
+          inp.oninput = () => {
+            const k = inp.dataset.param;
+            const val = parseFloat(inp.value);
+            state[k] = val;
+            if (k === "epoch") days = val;
+            if (k === "lat") buildTympanum(svg.querySelector("#layer-tympanum"), val, "var(--p1)");
+            const out = root.querySelector(`output[data-out="${k}"]`);
+            if (out) out.textContent = k === "speed" ? val.toFixed(0) + " d/s" : k === "lat" ? val.toFixed(1) + "°" : Math.round(val) + " d";
+          };
+        });
+        root.querySelectorAll("button[data-layer]").forEach(btn => {
+          btn.onclick = () => {
+            const l = btn.dataset.layer;
+            state[l] = !state[l];
+            btn.classList.toggle("active", state[l]);
+            syncLayers();
+          };
+        });
+      };
+
+      const applyPreset = (name, root) => {
+        const np = PRESETS[name];
+        if (!np) return;
+        state.lat = np.lat; state.speed = np.speed; state.epoch = np.epoch; days = np.epoch;
+        state.gears = np.gears; state.tympanum = np.tympanum; state.orbits = np.orbits; state.rete = np.rete;
+        applyTheme(np);
+        buildTympanum(svg.querySelector("#layer-tympanum"), state.lat, "var(--p1)");
+        syncLayers();
+        bindControls(root);
+      };
+
+      bindControls(controlsEl);
+      return {
+        bindControls,
+        applyPreset,
+        cleanup() { cancelAnimationFrame(raf); }
+      };
+    }
+  });
+})();
+</script>
+<script id="exhibit-css">
+(() => {
+  const PRESETS = {
+    prism: { label: "Dichroic Prism", hue: 205, sun: 38, explode: 0.18, tilt: 60, yaw: 45, frost: 10, wire: false, paused: false },
+    amber: { label: "Kyoto Amber", hue: 46, sun: 122, explode: 0.36, tilt: 56, yaw: 34, frost: 14, wire: false, paused: false },
+    glacier: { label: "Arctic Glass", hue: 176, sun: 230, explode: 0.62, tilt: 64, yaw: 52, frost: 18, wire: false, paused: false },
+    blueprint: { label: "Iso Wireframe", hue: 285, sun: 310, explode: 0.85, tilt: 58, yaw: 42, frost: 2, wire: true, paused: false }
+  };
+
+  const SHADOW_CSS = `
+:host {
+  position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+  perspective: 1400px; perspective-origin: 50% 48%;
+  background:
+    radial-gradient(65% 58% at 50% 48%, oklch(0.32 0.11 var(--css-hue) / 0.32), transparent 72%),
+    radial-gradient(48% 48% at 50% 82%, oklch(0.45 0.14 calc(var(--css-hue) + 75) / 0.18), transparent 75%),
+    #05060b;
+  user-select: none; cursor: grab;
+}
+:host(:active) { cursor: grabbing; }
+@keyframes slow-orbit { from { --css-orbit: 0deg; } to { --css-orbit: 360deg; } }
+@keyframes petal-breathe {
+  0%, 100% { transform: rotateZ(var(--rz)) translateY(-48px) rotateX(calc(24deg + var(--css-explode) * 28deg)); }
+  50% { transform: rotateZ(var(--rz)) translateY(-62px) rotateX(calc(54deg + var(--css-explode) * 26deg)); }
+}
+@keyframes core-levitate {
+  0%, 100% { transform: translateZ(calc(82px + var(--css-explode) * 70px)) rotateZ(0deg) rotateX(35deg); }
+  50% { transform: translateZ(calc(104px + var(--css-explode) * 86px)) rotateZ(180deg) rotateX(55deg); }
+}
+@keyframes halo-spin-a {
+  from { transform: translateZ(calc(86px + var(--css-explode) * 72px)) rotateX(68deg) rotateZ(0deg); }
+  to { transform: translateZ(calc(86px + var(--css-explode) * 72px)) rotateX(68deg) rotateZ(360deg); }
+}
+@keyframes halo-spin-b {
+  from { transform: translateZ(calc(86px + var(--css-explode) * 72px)) rotateY(68deg) rotateZ(360deg); }
+  to { transform: translateZ(calc(86px + var(--css-explode) * 72px)) rotateY(68deg) rotateZ(0deg); }
+}
+@keyframes caustic-pulse {
+  0%, 100% { opacity: 0.72; transform: translateZ(2px) scale(0.96) rotate(0deg); }
+  50% { opacity: 1; transform: translateZ(2px) scale(1.06) rotate(180deg); }
+}
+
+.scene {
+  --c1: oklch(0.78 0.17 var(--css-hue));
+  --c2: oklch(0.74 0.18 calc(var(--css-hue) + 58));
+  --c3: oklch(0.84 0.14 calc(var(--css-hue) - 42));
+  --glass: color-mix(in oklch, var(--c1) 20%, rgba(16, 20, 34, 0.42));
+  --glass-hi: color-mix(in oklch, var(--c3) 36%, rgba(255, 255, 255, 0.12));
+  --edge: color-mix(in oklch, var(--c1) 62%, white 38%);
+  position: relative; width: 320px; height: 320px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--css-tilt)) rotateZ(calc(var(--css-yaw) + var(--css-orbit)));
+  animation: slow-orbit 48s linear infinite;
+  transition: --css-hue 0.55s ease, --css-explode 0.45s cubic-bezier(0.22,1,0.36,1), --css-sun 0.35s ease;
+}
+.scene.paused, .scene.paused * { animation-play-state: paused !important; }
+.scene * { transform-style: preserve-3d; box-sizing: border-box; }
+
+.plinth {
+  position: absolute; inset: 0;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 31px, color-mix(in oklch, var(--c1) 22%, transparent) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, color-mix(in oklch, var(--c1) 22%, transparent) 31px 32px),
+    linear-gradient(var(--css-sun), color-mix(in oklch, var(--c1) 16%, #0c101b), color-mix(in oklch, var(--c2) 14%, #070911));
+  border: 1px solid color-mix(in oklch, var(--edge) 55%, transparent);
+  box-shadow: 0 0 80px color-mix(in oklch, var(--c1) 24%, transparent), inset 0 0 40px color-mix(in oklch, var(--c2) 18%, transparent);
+  transform: translateZ(calc(-18px - var(--css-explode) * 48px));
+  transition: transform 0.5s cubic-bezier(0.22,1,0.36,1);
+}
+.plinth-side {
+  position: absolute; left: 0; width: 320px; height: 22px;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--c1) 26%, #080a12), color-mix(in oklch, var(--c2) 18%, #04050a));
+  border: 1px solid color-mix(in oklch, var(--edge) 32%, transparent);
+}
+.plinth-s1 { bottom: 0; transform-origin: bottom; transform: rotateX(-90deg); }
+.plinth-s2 { top: 0; transform-origin: top; transform: rotateX(90deg); }
+.plinth-s3 { top: 0; width: 22px; height: 320px; transform-origin: left; transform: rotateY(90deg); }
+.plinth-s4 { top: 0; left: auto; right: 0; width: 22px; height: 320px; transform-origin: right; transform: rotateY(-90deg); }
+
+.caustic-pool {
+  position: absolute; inset: 46px; border-radius: 50%;
+  background:
+    conic-gradient(from var(--css-sun),
+      color-mix(in oklch, var(--c1) 52%, transparent),
+      transparent 22%,
+      color-mix(in oklch, var(--c2) 55%, transparent) 46%,
+      transparent 68%,
+      color-mix(in oklch, var(--c3) 50%, transparent) 88%,
+      color-mix(in oklch, var(--c1) 52%, transparent));
+  filter: blur(12px);
+  animation: caustic-pulse 9s ease-in-out infinite;
+}
+.floor-ring {
+  position: absolute; inset: 28px; border-radius: 50%;
+  border: 1px solid color-mix(in oklch, var(--edge) 45%, transparent);
+  box-shadow: inset 0 0 24px color-mix(in oklch, var(--c1) 25%, transparent);
+  transform: translateZ(3px);
+}
+.floor-ring::after {
+  content: ""; position: absolute; inset: 24px; border-radius: 50%;
+  border: 1px dashed color-mix(in oklch, var(--c3) 48%, transparent);
+}
+
+.pillar {
+  position: absolute; width: 42px; height: 42px;
+  --px: 0px; --py: 0px;
+  transform: translate3d(var(--px), var(--py), calc(0px + var(--css-explode) * 14px));
+  transition: transform 0.5s cubic-bezier(0.22,1,0.36,1);
+}
+.p-nw { --px: 26px; --py: 26px; }
+.p-ne { --px: 252px; --py: 26px; }
+.p-sw { --px: 26px; --py: 252px; }
+.p-se { --px: 252px; --py: 252px; }
+.pillar .face {
+  position: absolute; left: 0; top: 0; width: 42px; height: 150px;
+  background: linear-gradient(calc(var(--css-sun) + 15deg), var(--glass-hi), var(--glass) 58%, color-mix(in oklch, var(--c2) 26%, transparent));
+  border: 1px solid color-mix(in oklch, var(--edge) 62%, transparent);
+  backdrop-filter: blur(var(--css-frost));
+  box-shadow: inset 0 0 18px color-mix(in oklch, var(--c3) 22%, transparent);
+}
+.pillar .f1 { transform-origin: top; transform: rotateX(-90deg); }
+.pillar .f2 { transform-origin: top; transform: translateY(42px) rotateX(-90deg); }
+.pillar .f3 { transform-origin: top left; transform: rotateZ(90deg) rotateX(-90deg); }
+.pillar .f4 { transform-origin: top left; transform: translateX(42px) rotateZ(90deg) rotateX(-90deg); }
+.pillar .ftop {
+  height: 42px;
+  background: linear-gradient(var(--css-sun), color-mix(in oklch, var(--c3) 55%, transparent), var(--glass));
+  transform: translateZ(150px);
+}
+
+.origami-nest {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+  transform: translateZ(calc(24px + var(--css-explode) * 32px));
+  transition: transform 0.5s cubic-bezier(0.22,1,0.36,1);
+}
+.petal {
+  position: absolute; left: -34px; top: -64px; width: 68px; height: 108px;
+  transform-origin: 50% 82%;
+  clip-path: polygon(50% 0%, 100% 62%, 50% 100%, 0% 62%);
+  background:
+    linear-gradient(calc(var(--css-sun) + var(--rz)),
+      color-mix(in oklch, var(--c3) 68%, rgba(255,255,255,0.25)),
+      color-mix(in oklch, var(--c1) 42%, rgba(10,14,24,0.35)) 52%,
+      color-mix(in oklch, var(--c2) 55%, rgba(10,10,22,0.5)));
+  border: 1px solid color-mix(in oklch, var(--edge) 70%, transparent);
+  box-shadow: inset 0 0 22px color-mix(in oklch, var(--c3) 34%, transparent);
+  animation: petal-breathe 5.8s ease-in-out infinite;
+  animation-delay: var(--d);
+}
+
+.crystal-core {
+  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+  margin: -26px 0 0 -26px;
+  animation: core-levitate 8.5s ease-in-out infinite;
+}
+.c-face {
+  position: absolute; inset: 0;
+  background: linear-gradient(var(--css-sun), color-mix(in oklch, var(--c3) 78%, white 22%), color-mix(in oklch, var(--c2) 64%, transparent));
+  border: 1px solid rgba(255,255,255,0.68);
+  box-shadow: 0 0 28px color-mix(in oklch, var(--c1) 60%, transparent), inset 0 0 14px rgba(255,255,255,0.38);
+}
+.cf1 { transform: translateZ(26px); }
+.cf2 { transform: rotateY(180deg) translateZ(26px); }
+.cf3 { transform: rotateY(90deg) translateZ(26px); }
+.cf4 { transform: rotateY(-90deg) translateZ(26px); }
+.cf5 { transform: rotateX(90deg) translateZ(26px); }
+.cf6 { transform: rotateX(-90deg) translateZ(26px); }
+
+.halo {
+  position: absolute; left: 50%; top: 50%; width: 210px; height: 210px;
+  margin: -105px 0 0 -105px; border-radius: 50%;
+  background: conic-gradient(from var(--css-sun), transparent 0deg, var(--c1) 55deg, transparent 130deg, var(--c2) 215deg, transparent 300deg, var(--c3) 345deg, transparent 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  filter: drop-shadow(0 0 12px color-mix(in oklch, var(--c1) 70%, transparent));
+}
+.halo-a { animation: halo-spin-a 14s linear infinite; }
+.halo-b { width: 178px; height: 178px; margin: -89px 0 0 -89px; animation: halo-spin-b 11s linear infinite; }
+
+.canopy {
+  position: absolute; inset: 14px;
+  background: linear-gradient(calc(var(--css-sun) + 35deg), color-mix(in oklch, var(--c3) 26%, rgba(255,255,255,0.08)), color-mix(in oklch, var(--c1) 14%, rgba(10,14,26,0.22)));
+  border: 1px solid color-mix(in oklch, var(--edge) 65%, transparent);
+  backdrop-filter: blur(var(--css-frost));
+  transform: translateZ(calc(154px + var(--css-explode) * 95px));
+  box-shadow: 0 0 42px color-mix(in oklch, var(--c1) 20%, transparent), inset 0 0 28px rgba(255,255,255,0.09);
+  transition: transform 0.55s cubic-bezier(0.22,1,0.36,1);
+}
+.canopy::before {
+  content: ""; position: absolute; inset: 26px;
+  border: 1px solid color-mix(in oklch, var(--edge) 50%, transparent);
+  background: conic-gradient(from var(--css-sun), transparent, color-mix(in oklch, var(--c3) 24%, transparent), transparent 45%, color-mix(in oklch, var(--c2) 22%, transparent), transparent);
+}
+.canopy-crown {
+  position: absolute; inset: 66px;
+  border: 1px solid color-mix(in oklch, var(--edge) 75%, transparent);
+  background: linear-gradient(var(--css-sun), color-mix(in oklch, var(--c1) 28%, transparent), transparent);
+  transform: translateZ(calc(182px + var(--css-explode) * 142px));
+  transition: transform 0.55s cubic-bezier(0.22,1,0.36,1);
+}
+
+.scene.wire .plinth,
+.scene.wire .pillar .face,
+.scene.wire .petal,
+.scene.wire .c-face,
+.scene.wire .canopy,
+.scene.wire .canopy-crown {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: 1px solid color-mix(in oklch, var(--c1) 85%, white 15%) !important;
+  box-shadow: 0 0 14px color-mix(in oklch, var(--c1) 35%, transparent) !important;
+}
+.scene.wire .caustic-pool { opacity: 0.28; }
+
+.stage-bar {
+  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+  display: flex; gap: 8px; padding: 6px; border-radius: 999px;
+  background: rgba(8,10,16,0.72); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(14px);
+}
+.stage-bar label {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+  font: 500 11px ui-monospace, monospace; color: #9c99b0; cursor: pointer;
+  border: 1px solid transparent; transition: all 0.2s ease;
+}
+.stage-bar input { display: none; }
+.stage-bar label:has(input:checked) {
+  color: #f3f1fa; background: oklch(0.82 0.16 var(--css-hue) / 0.2);
+  border-color: oklch(0.82 0.16 var(--css-hue) / 0.55);
+}
+:host(:has(#css-chk-wire:checked)) .scene .plinth,
+:host(:has(#css-chk-wire:checked)) .scene .pillar .face,
+:host(:has(#css-chk-wire:checked)) .scene .petal,
+:host(:has(#css-chk-wire:checked)) .scene .c-face,
+:host(:has(#css-chk-wire:checked)) .scene .canopy,
+:host(:has(#css-chk-wire:checked)) .scene .canopy-crown {
+  background: transparent;
+  backdrop-filter: none;
+  border-color: color-mix(in oklch, var(--c1) 88%, white 12%);
+}
+:host(:has(#css-chk-pause:checked)) .scene,
+:host(:has(#css-chk-pause:checked)) .scene * { animation-play-state: paused; }
+:host(:has(#css-chk-explode:checked)) .scene { --css-explode: 0.92; }
+`;
+
+  function buildMarkup(p) {
+    const petals = Array.from({ length: 8 }, (_, i) => {
+      const rz = i * 45;
+      const d = (-i * 0.72).toFixed(2);
+      return `<div class="petal" style="--rz:${rz}deg;--d:${d}s"></div>`;
+    }).join("");
+    const pillar = cls => `<div class="pillar ${cls}"><div class="face f1"></div><div class="face f2"></div><div class="face f3"></div><div class="face f4"></div><div class="face ftop"></div></div>`;
+    return `
+      <style>${SHADOW_CSS}</style>
+      <div class="scene${p.wire ? " wire" : ""}${p.paused ? " paused" : ""}">
+        <div class="plinth">
+          <div class="plinth-side plinth-s1"></div>
+          <div class="plinth-side plinth-s2"></div>
+          <div class="plinth-side plinth-s3"></div>
+          <div class="plinth-side plinth-s4"></div>
+          <div class="caustic-pool"></div>
+          <div class="floor-ring"></div>
+        </div>
+        ${pillar("p-nw")}${pillar("p-ne")}${pillar("p-sw")}${pillar("p-se")}
+        <div class="origami-nest">${petals}</div>
+        <div class="crystal-core">
+          <div class="c-face cf1"></div><div class="c-face cf2"></div>
+          <div class="c-face cf3"></div><div class="c-face cf4"></div>
+          <div class="c-face cf5"></div><div class="c-face cf6"></div>
+        </div>
+        <div class="halo halo-a"></div>
+        <div class="halo halo-b"></div>
+        <div class="canopy"></div>
+        <div class="canopy-crown"></div>
+      </div>
+      <div class="stage-bar">
+        <label><input id="css-chk-explode" type="checkbox">Explode [:has()]</label>
+        <label><input id="css-chk-wire" type="checkbox"${p.wire ? " checked" : ""}>Wireframe</label>
+        <label><input id="css-chk-pause" type="checkbox"${p.paused ? " checked" : ""}>Pause</label>
+      </div>
+    `;
+  }
+
+  window.ExhibitShell.register({
+    id: "css",
+    number: "03",
+    discipline: "CSS",
+    title: "Isometric Glass Pavilion",
+    subtitle: "Zero-rAF CSS 3D architecture with @property, oklch color-mix(), :has() state, and kinetic origami.",
+    hint: "Drag stage to orbit · 0 rAF loops",
+    accentH: 205,
+    accentC: 0.16,
+    defaultPreset: "prism",
+    presets: PRESETS,
+    renderStage() {
+      return `<div class="css-root" style="position:absolute;inset:0;"></div>`;
+    },
+    renderControls(preset) {
+      const p = PRESETS[preset] || PRESETS.prism;
+      return `
+        <div class="ctl-group">
+          <div class="ctl-row">
+            <label for="css-hue">Chroma Hue (oklch)</label><output data-out="hue">${p.hue}°</output>
+            <input id="css-hue" type="range" min="0" max="360" step="1" value="${p.hue}" data-param="hue">
+          </div>
+          <div class="ctl-row">
+            <label for="css-sun">Sun Azimuth</label><output data-out="sun">${p.sun}°</output>
+            <input id="css-sun" type="range" min="0" max="360" step="1" value="${p.sun}" data-param="sun">
+          </div>
+          <div class="ctl-row">
+            <label for="css-explode">Exploded Separation</label><output data-out="explode">${Math.round(p.explode * 100)}%</output>
+            <input id="css-explode" type="range" min="0" max="1" step="0.01" value="${p.explode}" data-param="explode">
+          </div>
+          <div class="ctl-row">
+            <label for="css-tilt">Elevation Tilt</label><output data-out="tilt">${p.tilt}°</output>
+            <input id="css-tilt" type="range" min="40" max="76" step="1" value="${p.tilt}" data-param="tilt">
+          </div>
+          <div class="ctl-row">
+            <label for="css-frost">Glass Refraction Blur</label><output data-out="frost">${p.frost}px</output>
+            <input id="css-frost" type="range" min="0" max="24" step="1" value="${p.frost}" data-param="frost">
+          </div>
+        </div>
+      `;
+    },
+    mount(host, controlsEl, preset, signal, shell) {
+      const p = PRESETS[preset] || PRESETS.prism;
+      const state = { ...p };
+      const slot = host.querySelector(".css-root");
+      const shadow = slot.shadowRoot || slot.attachShadow({ mode: "open" });
+      shadow.innerHTML = buildMarkup(state);
+      const scene = shadow.querySelector(".scene");
+
+      const syncVars = () => {
+        slot.style.setProperty("--css-hue", String(state.hue));
+        slot.style.setProperty("--css-sun", state.sun + "deg");
+        slot.style.setProperty("--css-explode", String(state.explode));
+        slot.style.setProperty("--css-tilt", state.tilt + "deg");
+        slot.style.setProperty("--css-yaw", state.yaw + "deg");
+        slot.style.setProperty("--css-frost", state.frost + "px");
+        scene.classList.toggle("wire", Boolean(state.wire));
+        scene.classList.toggle("paused", Boolean(state.paused));
+        shell.setTelemetry([
+          ["Engine", "Pure CSS 3D"],
+          ["JS Loops", "0 rAF"],
+          ["Hue", Math.round(state.hue) + "° oklch"],
+          ["Explode", Math.round(state.explode * 100) + "%"]
+        ]);
+      };
+      syncVars();
+
+      let dragging = false, sx = 0, sy = 0, syaw = state.yaw, stilt = state.tilt;
+      slot.addEventListener("pointerdown", e => {
+        if (e.composedPath().some(n => n.classList && n.classList.contains("stage-bar"))) return;
+        dragging = true; sx = e.clientX; sy = e.clientY; syaw = state.yaw; stilt = state.tilt;
+      }, { signal });
+      window.addEventListener("pointermove", e => {
+        if (!dragging) return;
+        state.yaw = syaw - (e.clientX - sx) * 0.45;
+        state.tilt = Math.max(36, Math.min(78, stilt - (e.clientY - sy) * 0.28));
+        syncVars();
+      }, { signal });
+      window.addEventListener("pointerup", () => { dragging = false; }, { signal });
+
+      const bindControls = root => {
+        if (!root) return;
+        root.querySelectorAll("input[data-param]").forEach(inp => {
+          inp.oninput = () => {
+            const k = inp.dataset.param;
+            state[k] = parseFloat(inp.value);
+            const out = root.querySelector(`output[data-out="${k}"]`);
+            if (out) {
+              out.textContent = k === "explode" ? Math.round(state[k] * 100) + "%" : k === "frost" ? state[k] + "px" : Math.round(state[k]) + "°";
+            }
+            syncVars();
+          };
+        });
+      };
+
+      const applyPreset = (name, root) => {
+        const np = PRESETS[name];
+        if (!np) return;
+        Object.assign(state, np);
+        const chkWire = shadow.querySelector("#css-chk-wire");
+        const chkPause = shadow.querySelector("#css-chk-pause");
+        const chkExp = shadow.querySelector("#css-chk-explode");
+        if (chkWire) chkWire.checked = Boolean(np.wire);
+        if (chkPause) chkPause.checked = Boolean(np.paused);
+        if (chkExp) chkExp.checked = false;
+        syncVars();
+        bindControls(root);
+      };
+
+      bindControls(controlsEl);
+      return { bindControls, applyPreset, cleanup() {} };
+    }
+  });
+})();
+</script>
+<script id="exhibit-motion">
+(() => {
+  const PRESETS = {
+    snappy: { label: "Swiss Snappy", k: 340, c: 28, m: 1.0, layout: "bento", scatter: 1.0 },
+    jelly: { label: "Elastic Jelly", k: 220, c: 7.5, m: 1.1, layout: "orbital", scatter: 1.25 },
+    viscous: { label: "Heavy Viscous", k: 140, c: 34, m: 2.4, layout: "deck", scatter: 0.85 },
+    orbital: { label: "Harmonic Ring", k: 260, c: 14, m: 1.3, layout: "orbital", scatter: 1.1 }
+  };
+
+  const CARDS = [
+    { code: "M-01", title: "Impulse", sub: "4th-order Runge-Kutta", hue: 315 },
+    { code: "M-02", title: "Harmonic", sub: "Critical damping ζ", hue: 265 },
+    { code: "M-03", title: "Inertia", sub: "Velocity-preserving throw", hue: 205 },
+    { code: "M-04", title: "Morph", sub: "View Transitions API", hue: 165 },
+    { code: "M-05", title: "Cadence", sub: "Scrubbable WAAPI track", hue: 48 },
+    { code: "M-06", title: "Tether", sub: "Cascaded spring chain", hue: 14 }
+  ];
+
+  function rk4Step(pos, vel, target, k, c, m, dt) {
+    const acc = (x, v) => (-k * (x - target) - c * v) / m;
+    const k1x = vel, k1v = acc(pos, vel);
+    const k2x = vel + k1v * dt * 0.5, k2v = acc(pos + k1x * dt * 0.5, vel + k1v * dt * 0.5);
+    const k3x = vel + k2v * dt * 0.5, k3v = acc(pos + k2x * dt * 0.5, vel + k2v * dt * 0.5);
+    const k4x = vel + k3v * dt, k4v = acc(pos + k3x * dt, vel + k3v * dt);
+    return [
+      pos + (dt / 6) * (k1x + 2 * k2x + 2 * k3x + k4x),
+      vel + (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v)
+    ];
+  }
+
+  function computeSpringCurve(k, c, m) {
+    let x = 0, v = 0;
+    const dt = 0.008;
+    const pts = [];
+    let peak = 0;
+    let settleMs = 0;
+    for (let i = 0; i <= 150; i++) {
+      const t = i * dt;
+      if (x > peak) peak = x;
+      if (Math.abs(1 - x) > 0.015 || Math.abs(v) > 0.08) settleMs = Math.round(t * 1000);
+      pts.push([i, x]);
+      [x, v] = rk4Step(x, v, 1, k, c, m, dt);
+    }
+    const zeta = c / (2 * Math.sqrt(k * m));
+    const overshoot = Math.max(0, Math.round((peak - 1) * 100));
+    const path = pts.map(([i, y], idx) => {
+      const px = (i / 150) * 210 + 6;
+      const py = 54 - Math.min(1.7, Math.max(-0.35, y)) * 34;
+      return (idx === 0 ? "M" : "L") + px.toFixed(1) + "," + py.toFixed(1);
+    }).join(" ");
+    return { path, zeta, overshoot, settleMs };
+  }
+
+  window.ExhibitShell.register({
+    id: "motion",
+    number: "04",
+    discipline: "Motion",
+    title: "RK4 Spring & Choreography Lab",
+    subtitle: "Velocity-preserving RK4 spring bodies, View Transitions layout morphs, WAAPI timeline scrubbing, and live step-response.",
+    hint: "Drag & fling cards · Double-click to shockwave",
+    accentH: 318,
+    accentC: 0.17,
+    defaultPreset: "snappy",
+    presets: PRESETS,
+    renderStage() {
+      const cardsHtml = CARDS.map((c, i) => `
+        <article class="mot-card" data-idx="${i}" style="--ch:${c.hue};view-transition-name:mot-card-${i}">
+          <div class="mot-card-top">
+            <span class="mot-code">${c.code}</span>
+            <span class="mot-orb"></span>
+          </div>
+          <div class="mot-card-mid">
+            <h4>${c.title}</h4>
+            <p>${c.sub}</p>
+          </div>
+          <div class="mot-meter"><i class="mot-meter-bar"></i></div>
+        </article>
+      `).join("");
+      return `
+        <style>
+          [data-mot-stage]{position:absolute;inset:0;overflow:hidden;user-select:none;touch-action:none;background:radial-gradient(62% 58% at 48% 45%, rgba(196,72,188,0.12), transparent 72%), #06070c}
+          [data-mot-stage] .mot-grid-bg{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1px);background-size:28px 28px;opacity:0.28;pointer-events:none}
+          [data-mot-stage] .mot-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+          [data-mot-stage] .mot-card{
+            position:absolute;left:0;top:0;width:186px;height:126px;padding:14px 15px;border-radius:16px;
+            display:flex;flex-direction:column;justify-content:space-between;cursor:grab;
+            background:linear-gradient(155deg, oklch(0.32 0.08 var(--ch) / 0.52), rgba(14,16,26,0.82));
+            border:1px solid oklch(0.78 0.14 var(--ch) / 0.36);
+            box-shadow:0 18px 42px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.14);
+            backdrop-filter:blur(14px);will-change:transform;
+          }
+          [data-mot-stage] .mot-card.dragging{cursor:grabbing;z-index:20;border-color:oklch(0.86 0.17 var(--ch) / 0.9);box-shadow:0 28px 65px rgba(0,0,0,0.68), 0 0 28px oklch(0.75 0.18 var(--ch) / 0.3)}
+          [data-mot-stage] .mot-card-top{display:flex;align-items:center;justify-content:space-between}
+          [data-mot-stage] .mot-code{font:500 10px ui-monospace,monospace;letter-spacing:0.14em;color:oklch(0.84 0.14 var(--ch))}
+          [data-mot-stage] .mot-orb{width:10px;height:10px;border-radius:50%;background:oklch(0.82 0.18 var(--ch));box-shadow:0 0 14px oklch(0.82 0.18 var(--ch))}
+          [data-mot-stage] .mot-card-mid h4{font-size:16px;font-weight:600;letter-spacing:-0.02em;color:#f4f2fb}
+          [data-mot-stage] .mot-card-mid p{font-size:11px;color:#9b97b0;margin-top:2px}
+          [data-mot-stage] .mot-meter{height:3px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden}
+          [data-mot-stage] .mot-meter-bar{display:block;height:100%;width:12%;border-radius:99px;background:oklch(0.84 0.17 var(--ch));transform-origin:left}
+          [data-mot-stage] .mot-curve-hud{
+            position:absolute;left:50%;bottom:58px;transform:translateX(-50%);
+            display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:14px;
+            background:rgba(8,10,16,0.78);border:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(14px);
+            pointer-events:auto;
+          }
+          [data-mot-stage] .mot-curve-stats{display:flex;flex-direction:column;gap:3px;font:500 10px ui-monospace,monospace;color:#9a96ae;min-width:105px}
+          [data-mot-stage] .mot-curve-stats b{color:#f4f2fb;font-weight:500}
+          @media (max-width:820px){ [data-mot-stage] .mot-curve-hud{display:none} [data-mot-stage] .mot-card{width:144px;height:102px;padding:10px 11px} }
+        </style>
+        <div data-mot-stage>
+          <div class="mot-grid-bg"></div>
+          <svg class="mot-svg" aria-hidden="true">
+            <g class="mot-tethers"></g>
+            <g class="mot-trail"></g>
+          </svg>
+          <div class="mot-cards">${cardsHtml}</div>
+          <div class="mot-curve-hud">
+            <svg width="222" height="64" viewBox="0 0 222 64">
+              <line x1="6" y1="20" x2="216" y2="20" stroke="rgba(255,255,255,0.2)" stroke-dasharray="3 4"/>
+              <line x1="6" y1="54" x2="216" y2="54" stroke="rgba(255,255,255,0.1)"/>
+              <path class="mot-curve-path" d="" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <div class="mot-curve-stats">
+              <span>ζ ratio: <b data-stat="zeta">—</b></span>
+              <span>Overshoot: <b data-stat="over">—</b></span>
+              <span>Settle: <b data-stat="settle">—</b></span>
+            </div>
+          </div>
+        </div>
+      `;
+    },
+    renderControls(preset) {
+      const p = PRESETS[preset] || PRESETS.snappy;
+      const layouts = [["bento", "Bento"], ["orbital", "Orbital"], ["deck", "Deck"]];
+      return `
+        <div class="ctl-group">
+          <div class="ctl-actions">
+            ${layouts.map(([k, lbl]) => `<button type="button" class="ctl-chip${p.layout === k ? " active" : ""}" data-layout="${k}">${lbl}</button>`).join("")}
+          </div>
+          <div class="ctl-row">
+            <label for="mot-k">Stiffness (k)</label><output data-out="k">${p.k}</output>
+            <input id="mot-k" type="range" min="60" max="600" step="5" value="${p.k}" data-param="k">
+          </div>
+          <div class="ctl-row">
+            <label for="mot-c">Damping (c)</label><output data-out="c">${p.c}</output>
+            <input id="mot-c" type="range" min="3" max="60" step="0.5" value="${p.c}" data-param="c">
+          </div>
+          <div class="ctl-row">
+            <label for="mot-m">Mass (m)</label><output data-out="m">${p.m.toFixed(1)}</output>
+            <input id="mot-m" type="range" min="0.5" max="3.5" step="0.1" value="${p.m}" data-param="m">
+          </div>
+          <div class="ctl-row">
+            <label for="mot-scrub">WAAPI Timeline</label><output data-out="scrub">0%</output>
+            <input id="mot-scrub" type="range" min="0" max="100" step="1" value="0" data-scrub>
+          </div>
+          <div class="ctl-actions">
+            <button type="button" class="ctl-chip" data-impulse>Fire Shockwave</button>
+            <button type="button" class="ctl-chip" data-play-waapi>Play WAAPI</button>
+          </div>
+        </div>
+      `;
+    },
+    mount(host, controlsEl, preset, signal, shell) {
+      const p = PRESETS[preset] || PRESETS.snappy;
+      const state = { k: p.k, c: p.c, m: p.m, layout: p.layout, scatter: p.scatter, scrub: 0, playing: false };
+      const stage = host.querySelector("[data-mot-stage]");
+      const cardEls = [...stage.querySelectorAll(".mot-card")];
+      const tethersG = stage.querySelector(".mot-tethers");
+      const trailG = stage.querySelector(".mot-trail");
+      const curvePath = stage.querySelector(".mot-curve-path");
+      const statZeta = stage.querySelector('[data-stat="zeta"]');
+      const statOver = stage.querySelector('[data-stat="over"]');
+      const statSettle = stage.querySelector('[data-stat="settle"]');
+
+      const NS = "http://www.w3.org/2000/svg";
+      const tetherLines = cardEls.map(() => {
+        const l = document.createElementNS(NS, "line");
+        l.setAttribute("stroke", "rgba(255,255,255,0.22)");
+        l.setAttribute("stroke-width", "1.2");
+        l.setAttribute("stroke-dasharray", "3 4");
+        tethersG.appendChild(l);
+        return l;
+      });
+      const trailNodes = Array.from({ length: 8 }, (_, i) => {
+        const c = document.createElementNS(NS, "circle");
+        c.setAttribute("r", String(Math.max(2, 6.5 - i * 0.65)));
+        c.setAttribute("fill", "var(--accent)");
+        c.setAttribute("fill-opacity", String((0.68 - i * 0.075).toFixed(2)));
+        trailG.appendChild(c);
+        return { el: c, x: 200, y: 200, vx: 0, vy: 0 };
+      });
+
+      const bodies = cardEls.map((el, i) => ({
+        el, bar: el.querySelector(".mot-meter-bar"),
+        x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0,
+        rot: 0, vrot: 0, trot: 0,
+        dragging: false, dx: 0, dy: 0, lx: 0, ly: 0, lt: 0
+      }));
+
+      const waapiAnims = cardEls.map((el, i) => {
+        const orb = el.querySelector(".mot-orb");
+        const anim = orb.animate([
+          { transform: "scale(1) rotate(0deg)", filter: "brightness(1)" },
+          { transform: "scale(2.15) rotate(180deg)", filter: "brightness(1.8)" },
+          { transform: "scale(1) rotate(360deg)", filter: "brightness(1)" }
+        ], { duration: 1600, delay: i * 110, fill: "both", easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+        anim.pause();
+        anim.currentTime = 0;
+        return anim;
+      });
+
+      const computeTargets = (snap) => {
+        const rect = stage.getBoundingClientRect();
+        const w = Math.max(320, rect.width);
+        const h = Math.max(320, rect.height);
+        const cw = cardEls[0].offsetWidth || 186;
+        const ch = cardEls[0].offsetHeight || 126;
+        const cx = w * 0.44;
+        const cy = h * 0.48;
+
+        bodies.forEach((b, i) => {
+          if (state.layout === "bento") {
+            const col = i % 3;
+            const row = Math.floor(i / 3);
+            const gx = Math.min(215, w * 0.23);
+            const gy = Math.min(156, h * 0.27);
+            b.tx = cx + (col - 1) * gx - cw * 0.5;
+            b.ty = cy + (row - 0.5) * gy - ch * 0.5;
+            b.trot = (col - 1) * 1.4;
+          } else if (state.layout === "orbital") {
+            const ang = (i / bodies.length) * Math.PI * 2 - Math.PI / 2;
+            const rx = Math.min(235, w * 0.25);
+            const ry = Math.min(165, h * 0.25);
+            b.tx = cx + Math.cos(ang) * rx - cw * 0.5;
+            b.ty = cy + Math.sin(ang) * ry - ch * 0.5;
+            b.trot = (ang * 180 / Math.PI) * 0.06;
+          } else {
+            const spread = (i - 2.5);
+            b.tx = cx + spread * 46 - cw * 0.5;
+            b.ty = cy + Math.abs(spread) * 16 - 18 - ch * 0.5;
+            b.trot = spread * 6.8;
+          }
+          if (snap) { b.x = b.tx; b.y = b.ty; b.rot = b.trot; b.vx = 0; b.vy = 0; b.vrot = 0; }
+        });
+      };
+
+      const updateCurve = () => {
+        const res = computeSpringCurve(state.k, state.c, state.m);
+        curvePath.setAttribute("d", res.path);
+        statZeta.textContent = res.zeta.toFixed(2);
+        statOver.textContent = res.overshoot + "%";
+        statSettle.textContent = res.settleMs + "ms";
+        shell.setTelemetry([
+          ["Solver", "RK4 Spring"],
+          ["Layout", state.layout],
+          ["Damping ζ", res.zeta.toFixed(2)],
+          ["Settle", res.settleMs + "ms"]
+        ]);
+      };
+
+      computeTargets(true);
+      updateCurve();
+      const ro = new ResizeObserver(() => computeTargets(false));
+      ro.observe(stage);
+
+      const pointer = { x: stage.clientWidth * 0.45, y: stage.clientHeight * 0.5 };
+      stage.addEventListener("pointermove", e => {
+        const rect = stage.getBoundingClientRect();
+        pointer.x = e.clientX - rect.left;
+        pointer.y = e.clientY - rect.top;
+      }, { signal });
+
+      const fireShockwave = (ox, oy) => {
+        bodies.forEach(b => {
+          const bx = b.x + 90, by = b.y + 60;
+          const dx = bx - ox, dy = by - oy;
+          const d = Math.max(40, Math.hypot(dx, dy));
+          const mag = 1150 * state.scatter;
+          b.vx += (dx / d) * mag;
+          b.vy += (dy / d) * mag;
+          b.vrot += (Math.random() - 0.5) * 260;
+        });
+      };
+      stage.addEventListener("dblclick", e => {
+        const rect = stage.getBoundingClientRect();
+        fireShockwave(e.clientX - rect.left, e.clientY - rect.top);
+      }, { signal });
+
+      let activeBody = null;
+      bodies.forEach((b, idx) => {
+        b.el.addEventListener("pointerdown", e => {
+          e.stopPropagation();
+          activeBody = b;
+          b.dragging = true;
+          b.el.classList.add("dragging");
+          b.el.setPointerCapture(e.pointerId);
+          const rect = stage.getBoundingClientRect();
+          const px = e.clientX - rect.left;
+          const py = e.clientY - rect.top;
+          b.dx = px - b.x;
+          b.dy = py - b.y;
+          b.lx = px; b.ly = py; b.lt = performance.now();
+          b.vx = 0; b.vy = 0;
+        }, { signal });
+        b.el.addEventListener("pointermove", e => {
+          if (!b.dragging) return;
+          const rect = stage.getBoundingClientRect();
+          const px = e.clientX - rect.left;
+          const py = e.clientY - rect.top;
+          const now = performance.now();
+          const dt = Math.max(4, now - b.lt) * 0.001;
+          b.vx = ((px - b.lx) / dt) * 0.65;
+          b.vy = ((py - b.ly) / dt) * 0.65;
+          b.x = px - b.dx;
+          b.y = py - b.dy;
+          b.rot = Math.max(-18, Math.min(18, b.vx * 0.012));
+          b.lx = px; b.ly = py; b.lt = now;
+        }, { signal });
+        const endDrag = () => {
+          if (!b.dragging) return;
+          b.dragging = false;
+          b.el.classList.remove("dragging");
+          if (activeBody === b) activeBody = null;
+        };
+        b.el.addEventListener("pointerup", endDrag, { signal });
+        b.el.addEventListener("pointercancel", endDrag, { signal });
+      });
+
+      let raf = 0, last = performance.now();
+      const frame = ts => {
+        if (signal.aborted) return;
+        const dt = Math.min((ts - last) * 0.001, 0.032);
+        last = ts;
+
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          if (!b.dragging) {
+            [b.x, b.vx] = rk4Step(b.x, b.vx, b.tx, state.k, state.c, state.m, dt);
+            [b.y, b.vy] = rk4Step(b.y, b.vy, b.ty, state.k, state.c, state.m, dt);
+            [b.rot, b.vrot] = rk4Step(b.rot, b.vrot, b.trot, state.k * 0.7, state.c * 0.85, state.m, dt);
+          }
+        }
+        for (let i = 0; i < bodies.length; i++) {
+          for (let j = i + 1; j < bodies.length; j++) {
+            const a = bodies[i], b = bodies[j];
+            if (state.layout === "deck") continue;
+            const dx = (b.x - a.x), dy = (b.y - a.y);
+            const dist = Math.hypot(dx, dy);
+            const minDist = 112;
+            if (dist < minDist && dist > 1) {
+              const push = (minDist - dist) * 14 * dt;
+              const nx = dx / dist, ny = dy / dist;
+              if (!a.dragging) { a.vx -= nx * push * 18; a.vy -= ny * push * 18; }
+              if (!b.dragging) { b.vx += nx * push * 18; b.vy += ny * push * 18; }
+            }
+          }
+        }
+
+        const cw = cardEls[0].offsetWidth || 186;
+        const ch = cardEls[0].offsetHeight || 126;
+        bodies.forEach((b, i) => {
+          const spd = Math.hypot(b.vx, b.vy);
+          const tilt = b.rot + Math.max(-10, Math.min(10, b.vx * 0.008));
+          b.el.style.transform = `translate3d(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px,0) rotate(${tilt.toFixed(2)}deg)`;
+          const pct = Math.min(100, Math.max(10, Math.round(spd * 0.11)));
+          b.bar.style.width = pct + "%";
+          const line = tetherLines[i];
+          const disp = Math.hypot(b.x - b.tx, b.y - b.ty);
+          line.setAttribute("x1", (b.tx + cw * 0.5).toFixed(1));
+          line.setAttribute("y1", (b.ty + ch * 0.5).toFixed(1));
+          line.setAttribute("x2", (b.x + cw * 0.5).toFixed(1));
+          line.setAttribute("y2", (b.y + ch * 0.5).toFixed(1));
+          line.setAttribute("stroke-opacity", Math.min(0.75, disp / 120).toFixed(2));
+        });
+
+        let lx = pointer.x, ly = pointer.y;
+        trailNodes.forEach(n => {
+          [n.x, n.vx] = rk4Step(n.x, n.vx, lx, 420, 24, 1, dt);
+          [n.y, n.vy] = rk4Step(n.y, n.vy, ly, 420, 24, 1, dt);
+          n.el.setAttribute("cx", n.x.toFixed(1));
+          n.el.setAttribute("cy", n.y.toFixed(1));
+          lx = n.x; ly = n.y;
+        });
+
+        if (state.playing) {
+          state.scrub = (state.scrub + dt * 48) % 100;
+          waapiAnims.forEach(a => { a.currentTime = (state.scrub / 100) * 2150; });
+          const scInp = controlsEl && controlsEl.querySelector("input[data-scrub]");
+          const scOut = controlsEl && controlsEl.querySelector('output[data-out="scrub"]');
+          if (scInp) scInp.value = String(Math.round(state.scrub));
+          if (scOut) scOut.textContent = Math.round(state.scrub) + "%";
+        }
+        raf = requestAnimationFrame(frame);
+      };
+      raf = requestAnimationFrame(frame);
+
+      const switchLayout = (nextLayout, root) => {
+        const changed = nextLayout !== state.layout;
+        state.layout = nextLayout;
+        const commit = () => {
+          computeTargets(false);
+          bodies.forEach(b => { b.vx += (b.tx - b.x) * 1.4; b.vy += (b.ty - b.y) * 1.4; });
+        };
+        if (changed && document.startViewTransition) {
+          try { document.startViewTransition(commit); } catch (_) { commit(); }
+        } else {
+          commit();
+        }
+        if (root) {
+          root.querySelectorAll("button[data-layout]").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.layout === nextLayout);
+          });
+        }
+        updateCurve();
+      };
+
+      const bindControls = root => {
+        if (!root) return;
+        root.querySelectorAll("input[data-param]").forEach(inp => {
+          inp.oninput = () => {
+            const k = inp.dataset.param;
+            state[k] = parseFloat(inp.value);
+            const out = root.querySelector(`output[data-out="${k}"]`);
+            if (out) out.textContent = k === "m" ? state[k].toFixed(1) : String(state[k]);
+            updateCurve();
+          };
+        });
+        root.querySelectorAll("button[data-layout]").forEach(btn => {
+          btn.onclick = () => switchLayout(btn.dataset.layout, root);
+        });
+        const sc = root.querySelector("input[data-scrub]");
+        if (sc) sc.oninput = () => {
+          state.playing = false;
+          state.scrub = parseFloat(sc.value);
+          const out = root.querySelector('output[data-out="scrub"]');
+          if (out) out.textContent = Math.round(state.scrub) + "%";
+          waapiAnims.forEach(a => { a.currentTime = (state.scrub / 100) * 2150; });
+        };
+        const imp = root.querySelector("button[data-impulse]");
+        if (imp) imp.onclick = () => {
+          const rect = stage.getBoundingClientRect();
+          fireShockwave(rect.width * 0.44, rect.height * 0.48);
+        };
+        const playBtn = root.querySelector("button[data-play-waapi]");
+        if (playBtn) playBtn.onclick = () => {
+          state.playing = !state.playing;
+          playBtn.classList.toggle("active", state.playing);
+          playBtn.textContent = state.playing ? "Pause WAAPI" : "Play WAAPI";
+        };
+      };
+
+      const applyPreset = (name, root) => {
+        const np = PRESETS[name];
+        if (!np) return;
+        state.k = np.k; state.c = np.c; state.m = np.m; state.scatter = np.scatter;
+        switchLayout(np.layout, root);
+        bindControls(root);
+      };
+
+      bindControls(controlsEl);
+      return {
+        bindControls,
+        applyPreset,
+        cleanup() {
+          cancelAnimationFrame(raf);
+          ro.disconnect();
+          waapiAnims.forEach(a => a.cancel());
+        }
+      };
+    }
+  });
+})();
+</script>
+<script id="exhibit-canvas">
+(() => {
+  const PRESETS = {
+    abyssal: { label: "Abyssal Veil", current: 1.05, gravity: 0.28, iters: 5, tear: 3.1, tool: "drag", bgA: "#04101d", bgB: "#02050a", c1: [42, 232, 255], c2: [110, 128, 255], c3: [255, 196, 110] },
+    coral: { label: "Coral Current", current: 1.35, gravity: 0.22, iters: 5, tear: 2.8, tool: "drag", bgA: "#160718", bgB: "#05030a", c1: [255, 92, 168], c2: [255, 166, 84], c3: [130, 240, 255] },
+    kelp: { label: "Emerald Kelp", current: 0.85, gravity: 0.16, iters: 6, tear: 3.6, tool: "drag", bgA: "#031712", bgB: "#020709", c1: [80, 255, 182], c2: [38, 184, 212], c3: [232, 255, 120] },
+    cyber: { label: "Cyber Loom", current: 1.2, gravity: 0.34, iters: 7, tear: 2.5, tool: "slice", bgA: "#0b0620", bgB: "#03040a", c1: [168, 124, 255], c2: [70, 240, 255], c3: [255, 224, 92] }
+  };
+
+  function segDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-6) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  window.ExhibitShell.register({
+    id: "canvas",
+    number: "05",
+    discipline: "Canvas 2D",
+    title: "Bioluminescent Verlet Reef",
+    subtitle: "Tearable Verlet silk cloth, strain-reactive phosphorescence, flocking boids, and analytical light caustics.",
+    hint: "Drag to stir · Switch to Slice or Pin",
+    accentH: 174,
+    accentC: 0.16,
+    defaultPreset: "abyssal",
+    presets: PRESETS,
+    renderStage() {
+      return `<div class="cvs-root" style="position:absolute;inset:0;"></div>`;
+    },
+    renderControls(preset) {
+      const p = PRESETS[preset] || PRESETS.abyssal;
+      const tools = [["drag", "Stir"], ["slice", "Slice"], ["pin", "Pin"]];
+      return `
+        <div class="ctl-group">
+          <div class="ctl-actions">
+            ${tools.map(([k, lbl]) => `<button type="button" class="ctl-chip${p.tool === k ? " active" : ""}" data-tool="${k}">${lbl}</button>`).join("")}
+          </div>
+          <div class="ctl-row">
+            <label for="cvs-curr">Current Flow</label><output data-out="current">${p.current.toFixed(2)}</output>
+            <input id="cvs-curr" type="range" min="0" max="2.5" step="0.05" value="${p.current}" data-param="current">
+          </div>
+          <div class="ctl-row">
+            <label for="cvs-grav">Gravity</label><output data-out="gravity">${p.gravity.toFixed(2)}</output>
+            <input id="cvs-grav" type="range" min="-0.1" max="0.8" step="0.02" value="${p.gravity}" data-param="gravity">
+          </div>
+          <div class="ctl-row">
+            <label for="cvs-iter">Solver Iterations</label><output data-out="iters">${p.iters}</output>
+            <input id="cvs-iter" type="range" min="2" max="10" step="1" value="${p.iters}" data-param="iters">
+          </div>
+          <div class="ctl-row">
+            <label for="cvs-tear">Tear Resistance</label><output data-out="tear">${p.tear.toFixed(1)}x</output>
+            <input id="cvs-tear" type="range" min="1.6" max="5.0" step="0.1" value="${p.tear}" data-param="tear">
+          </div>
+          <div class="ctl-actions">
+            <button type="button" class="ctl-chip" data-reweave>Reweave Silk</button>
+            <button type="button" class="ctl-chip" data-release>Drop Curtain</button>
+          </div>
+        </div>
+      `;
+    },
+    mount(host, controlsEl, preset, signal, shell) {
+      const p = PRESETS[preset] || PRESETS.abyssal;
+      const state = {
+        current: p.current, gravity: p.gravity, iters: p.iters, tear: p.tear, tool: p.tool,
+        bgA: p.bgA, bgB: p.bgB, c1: [...p.c1], c2: [...p.c2], c3: [...p.c3]
+      };
+      const slot = host.querySelector(".cvs-root");
+      const shadow = slot.shadowRoot || slot.attachShadow({ mode: "open" });
+      shadow.innerHTML = `<style>:host{position:absolute;inset:0;display:block}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}</style><canvas></canvas>`;
+      const canvas = shadow.querySelector("canvas");
+      const ctx = canvas.getContext("2d");
+
+      let W = 800, H = 560, dpr = 1;
+      let nodes = [], links = [], boids = [], sparks = [];
+      const COLS = 30, ROWS = 18;
+      let intactCount = 0;
+
+      const buildMesh = () => {
+        nodes = [];
+        links = [];
+        const spanW = Math.min(W * 0.66, 680);
+        const spanH = Math.min(H * 0.56, 390);
+        const startX = W * 0.44 - spanW * 0.5;
+        const startY = Math.max(76, H * 0.14);
+        const dx = spanW / (COLS - 1);
+        const dy = spanH / (ROWS - 1);
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const x = startX + c * dx;
+            const y = startY + r * dy;
+            const pinned = r === 0 && (c % 3 === 0 || c === COLS - 1);
+            nodes.push({ x, y, ox: x, oy: y, pinned, glow: 0 });
+          }
+        }
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const idx = r * COLS + c;
+            if (c < COLS - 1) links.push({ a: idx, b: idx + 1, rest: dx, broken: false, strain: 0 });
+            if (r < ROWS - 1) links.push({ a: idx, b: idx + COLS, rest: dy, broken: false, strain: 0 });
+          }
+        }
+        intactCount = links.length;
+      };
+
+      const buildBoids = () => {
+        boids = Array.from({ length: 48 }, () => ({
+          x: Math.random() * W, y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 0.5) * 2.2,
+          phase: Math.random() * Math.PI * 2, hueMix: Math.random()
+        }));
+      };
+
+      const resize = () => {
+        const rect = slot.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = Math.max(300, rect.width);
+        H = Math.max(240, rect.height);
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (!nodes.length) { buildMesh(); buildBoids(); }
+      };
+      resize();
+      const ro = new ResizeObserver(resize);
+      ro.observe(slot);
+
+      const ptr = { x: W * 0.45, y: H * 0.5, px: W * 0.45, py: H * 0.5, down: false };
+      const getPt = e => {
+        const rect = canvas.getBoundingClientRect();
+        return [e.clientX - rect.left, e.clientY - rect.top];
+      };
+      canvas.addEventListener("pointerdown", e => {
+        const [x, y] = getPt(e);
+        ptr.x = ptr.px = x; ptr.y = ptr.py = y; ptr.down = true;
+        if (state.tool === "pin") {
+          let best = null, bd = 28;
+          for (let i = 0; i < nodes.length; i++) {
+            const d = Math.hypot(nodes[i].x - x, nodes[i].y - y);
+            if (d < bd) { bd = d; best = nodes[i]; }
+          }
+          if (best) { best.pinned = !best.pinned; best.glow = 1; }
+        }
+      }, { signal });
+      canvas.addEventListener("pointermove", e => {
+        const [x, y] = getPt(e);
+        ptr.px = ptr.x; ptr.py = ptr.y; ptr.x = x; ptr.y = y;
+      }, { signal });
+      window.addEventListener("pointerup", () => { ptr.down = false; }, { signal });
+
+      let raf = 0, telTick = 0;
+      const step = ts => {
+        if (signal.aborted) return;
+        const t = ts * 0.001;
+
+        const bg = ctx.createRadialGradient(W * 0.45, H * 0.18, 20, W * 0.45, H * 0.5, Math.max(W, H) * 0.85);
+        bg.addColorStop(0, state.bgA);
+        bg.addColorStop(1, state.bgB);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let k = 0; k < 6; k++) {
+          const phase = t * (0.45 + k * 0.08) + k * 1.1;
+          ctx.beginPath();
+          for (let x = 0; x <= W; x += 48) {
+            const y = H * (0.12 + k * 0.14) + Math.sin(x * 0.007 + phase) * 28 + Math.cos(x * 0.013 - phase * 0.7) * 18;
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = `rgba(${state.c1[0]},${state.c1[1]},${state.c1[2]},0.045)`;
+          ctx.lineWidth = 22 + k * 4;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        const pvx = ptr.x - ptr.px;
+        const pvy = ptr.y - ptr.py;
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          n.glow *= 0.93;
+          if (n.pinned) continue;
+          const vx = (n.x - n.ox) * 0.986;
+          const vy = (n.y - n.oy) * 0.986;
+          n.ox = n.x; n.oy = n.y;
+          const waveX = (Math.sin(n.y * 0.015 + t * 1.7) + Math.cos(n.x * 0.01 - t * 1.2)) * 0.18 * state.current;
+          const waveY = Math.sin(n.x * 0.012 + t * 1.3) * 0.07 * state.current;
+          n.x += vx + waveX;
+          n.y += vy + state.gravity + waveY;
+
+          if (ptr.down && state.tool === "drag") {
+            const dx = n.x - ptr.x, dy = n.y - ptr.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 82) {
+              const f = (1 - d / 82);
+              n.x += pvx * f * 0.72;
+              n.y += pvy * f * 0.72;
+              n.glow = Math.min(1, n.glow + f * 0.55);
+            }
+          }
+          if (n.y > H - 14) { n.y = H - 14; n.oy = n.y + vy * 0.35; }
+          if (n.x < 12) n.x = 12;
+          if (n.x > W - 12) n.x = W - 12;
+        }
+
+        if (ptr.down && state.tool === "slice") {
+          for (let i = 0; i < links.length; i++) {
+            const l = links[i];
+            if (l.broken) continue;
+            const a = nodes[l.a], b = nodes[l.b];
+            const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+            if (segDist(mx, my, ptr.px, ptr.py, ptr.x, ptr.y) < 16) {
+              l.broken = true;
+              intactCount--;
+              sparks.push({ x: mx, y: my, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 1 });
+            }
+          }
+        }
+
+        for (let bIdx = 0; bIdx < boids.length; bIdx++) {
+          const b = boids[bIdx];
+          let sx = 0, sy = 0, ax = 0, ay = 0, cx = 0, cy = 0, cnt = 0;
+          for (let j = 0; j < boids.length; j++) {
+            if (j === bIdx) continue;
+            const o = boids[j];
+            const dx = o.x - b.x, dy = o.y - b.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < 3600 && d2 > 1) {
+              const d = Math.sqrt(d2);
+              if (d < 22) { sx -= dx / d; sy -= dy / d; }
+              ax += o.vx; ay += o.vy; cx += o.x; cy += o.y; cnt++;
+            }
+          }
+          if (cnt > 0) {
+            b.vx += sx * 0.08 + ((ax / cnt) - b.vx) * 0.03 + ((cx / cnt) - b.x) * 0.0008;
+            b.vy += sy * 0.08 + ((ay / cnt) - b.vy) * 0.03 + ((cy / cnt) - b.y) * 0.0008;
+          }
+          b.vx += Math.sin(t + b.phase) * 0.03;
+          b.vy += Math.cos(t * 0.8 + b.phase) * 0.03;
+          if (b.x < 60) b.vx += 0.14;
+          if (b.x > W - 60) b.vx -= 0.14;
+          if (b.y < 60) b.vy += 0.14;
+          if (b.y > H - 60) b.vy -= 0.14;
+          const sp = Math.hypot(b.vx, b.vy);
+          if (sp > 2.9) { b.vx = (b.vx / sp) * 2.9; b.vy = (b.vy / sp) * 2.9; }
+          b.x += b.vx; b.y += b.vy;
+          for (let k = bIdx % 4; k < nodes.length; k += 4) {
+            const n = nodes[k];
+            if (n.pinned) continue;
+            const dx = n.x - b.x, dy = n.y - b.y;
+            if (dx * dx + dy * dy < 900) {
+              n.x += b.vx * 0.22; n.y += b.vy * 0.22;
+              n.glow = Math.min(1, n.glow + 0.28);
+            }
+          }
+        }
+
+        const iters = Math.round(state.iters);
+        for (let iter = 0; iter < iters; iter++) {
+          for (let i = 0; i < links.length; i++) {
+            const l = links[i];
+            if (l.broken) continue;
+            const a = nodes[l.a], b = nodes[l.b];
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 0.0001;
+            const ratio = d / l.rest;
+            if (ratio > state.tear) {
+              l.broken = true;
+              intactCount--;
+              continue;
+            }
+            l.strain = Math.min(1, Math.abs(ratio - 1) * 3.8);
+            const diff = (d - l.rest) / d;
+            const ox = dx * diff * 0.5;
+            const oy = dy * diff * 0.5;
+            if (!a.pinned && !b.pinned) { a.x += ox; a.y += oy; b.x -= ox; b.y -= oy; }
+            else if (!a.pinned) { a.x += ox * 2; a.y += oy * 2; }
+            else if (!b.pinned) { b.x -= ox * 2; b.y -= oy * 2; }
+          }
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineCap = "round";
+        for (let i = 0; i < links.length; i++) {
+          const l = links[i];
+          if (l.broken) continue;
+          const a = nodes[l.a], b = nodes[l.b];
+          const g = Math.min(1, l.strain + (a.glow + b.glow) * 0.45);
+          const r = Math.round(state.c1[0] * (1 - g) + state.c3[0] * g);
+          const gr = Math.round(state.c1[1] * (1 - g) + state.c3[1] * g);
+          const bl = Math.round(state.c1[2] * (1 - g) + state.c3[2] * g);
+          ctx.strokeStyle = `rgba(${r},${gr},${bl},${(0.24 + g * 0.65).toFixed(2)})`;
+          ctx.lineWidth = 0.85 + g * 1.65;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          if (n.pinned) {
+            ctx.fillStyle = `rgba(${state.c3[0]},${state.c3[1]},${state.c3[2]},0.95)`;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (n.glow > 0.25) {
+            ctx.fillStyle = `rgba(${state.c2[0]},${state.c2[1]},${state.c2[2]},${(n.glow * 0.7).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, 2 + n.glow * 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        for (let i = 0; i < boids.length; i++) {
+          const b = boids[i];
+          const ang = Math.atan2(b.vy, b.vx);
+          const c = b.hueMix > 0.5 ? state.c1 : state.c2;
+          ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},0.78)`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(b.x - Math.cos(ang) * 11, b.y - Math.sin(ang) * 11);
+          ctx.stroke();
+          ctx.fillStyle = `rgba(255,255,255,0.88)`;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.x += s.vx; s.y += s.vy; s.life -= 0.04;
+          if (s.life <= 0) { sparks.splice(i, 1); continue; }
+          ctx.fillStyle = `rgba(${state.c3[0]},${state.c3[1]},${state.c3[2]},${s.life.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 2.6 * s.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        if (ts - telTick > 200) {
+          telTick = ts;
+          shell.setTelemetry([
+            ["Nodes", String(nodes.length)],
+            ["Strands", intactCount + "/" + links.length],
+            ["Boids", String(boids.length)],
+            ["Tool", state.tool]
+          ]);
+        }
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+
+      const bindControls = root => {
+        if (!root) return;
+        root.querySelectorAll("input[data-param]").forEach(inp => {
+          inp.oninput = () => {
+            const k = inp.dataset.param;
+            state[k] = parseFloat(inp.value);
+            const out = root.querySelector(`output[data-out="${k}"]`);
+            if (out) out.textContent = k === "iters" ? String(Math.round(state[k])) : k === "tear" ? state[k].toFixed(1) + "x" : state[k].toFixed(2);
+          };
+        });
+        root.querySelectorAll("button[data-tool]").forEach(btn => {
+          btn.onclick = () => {
+            state.tool = btn.dataset.tool;
+            root.querySelectorAll("button[data-tool]").forEach(b => b.classList.toggle("active", b === btn));
+          };
+        });
+        const rw = root.querySelector("button[data-reweave]");
+        if (rw) rw.onclick = () => { buildMesh(); shell.toast("Silk rewoven"); };
+        const rel = root.querySelector("button[data-release]");
+        if (rel) rel.onclick = () => { nodes.forEach(n => { n.pinned = false; }); shell.toast("Pins released"); };
+      };
+
+      const applyPreset = (name, root) => {
+        const np = PRESETS[name];
+        if (!np) return;
+        state.current = np.current; state.gravity = np.gravity; state.iters = np.iters;
+        state.tear = np.tear; state.tool = np.tool;
+        state.bgA = np.bgA; state.bgB = np.bgB;
+        state.c1 = [...np.c1]; state.c2 = [...np.c2]; state.c3 = [...np.c3];
+        bindControls(root);
+      };
+
+      bindControls(controlsEl);
+      return {
+        bindControls,
+        applyPreset,
+        cleanup() {
+          cancelAnimationFrame(raf);
+          ro.disconnect();
+        }
+      };
+    }
+  });
+})();
+</script>
+<script id="exhibit-audio">
+(() => {
+  const PRESETS = {
+    glass: { label: "FM Glass Bell", wave: "sine", fm: 1.85, ratio: 2.0, cutoff: 4200, decay: 1.9, reverb: 0.56, delay: 0.34, bpm: 92, pulses: 5, steps: 16, octave: 0 },
+    velvet: { label: "Velvet Pad", wave: "sawtooth", fm: 0.45, ratio: 1.0, cutoff: 1450, decay: 2.8, reverb: 0.68, delay: 0.42, bpm: 74, pulses: 4, steps: 12, octave: -1 },
+    marimba: { label: "Harmonic Wood", wave: "triangle", fm: 1.15, ratio: 3.0, cutoff: 3400, decay: 0.62, reverb: 0.32, delay: 0.28, bpm: 118, pulses: 7, steps: 16, octave: 0 },
+    sub: { label: "Abyssal Drone", wave: "sawtooth", fm: 0.85, ratio: 0.5, cutoff: 920, decay: 3.4, reverb: 0.74, delay: 0.48, bpm: 64, pulses: 3, steps: 8, octave: -1 }
+  };
+
+  const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+  const KEY_MAP = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72, o: 73, l: 74, p: 75 };
+
+  function midiToFreq(m) {
+    return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  function euclidean(pulses, steps) {
+    const p = Math.max(1, Math.min(steps, Math.round(pulses)));
+    const s = Math.max(2, Math.round(steps));
+    const pat = [];
+    for (let i = 0; i < s; i++) {
+      pat.push(((i * p) % s) < p ? 1 : 0);
+    }
+    return pat;
+  }
+
+  function createImpulseResponse(ac, seconds, decayRate) {
+    const len = Math.floor(ac.sampleRate * seconds);
+    const buf = ac.createBuffer(2, len, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, decayRate);
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.14 * white) / 1.14;
+        d[i] = (white * 0.45 + last * 0.85) * env;
+      }
+    }
+    return buf;
+  }
+
+  window.ExhibitShell.register({
+    id: "audio",
+    number: "06",
+    discipline: "Web Audio",
+    title: "Harmonic Tonnetz Polysynth",
+    subtitle: "Zero-sample FM synthesis, procedural stereo convolution reverb, Euclidean sequencer, and FFT / Lissajous scope.",
+    hint: "Play hexes or A–L keys · Start Euclidean seq",
+    accentH: 138,
+    accentC: 0.16,
+    defaultPreset: "glass",
+    presets: PRESETS,
+    renderStage() {
+      return `<div class="aud-root" style="position:absolute;inset:0;"></div>`;
+    },
+    renderControls(preset) {
+      const p = PRESETS[preset] || PRESETS.glass;
+      return `
+        <div class="ctl-group">
+          <div class="ctl-actions">
+            <button type="button" class="ctl-chip" data-seq-toggle>Start Euclidean</button>
+            <button type="button" class="ctl-chip" data-chord-toggle>Triad Mode</button>
+          </div>
+          <div class="ctl-row">
+            <label for="aud-fm">FM Index</label><output data-out="fm">${p.fm.toFixed(2)}</output>
+            <input id="aud-fm" type="range" min="0" max="4.5" step="0.05" value="${p.fm}" data-param="fm">
+          </div>
+          <div class="ctl-row">
+            <label for="aud-cut">Filter Cutoff</label><output data-out="cutoff">${Math.round(p.cutoff)} Hz</output>
+            <input id="aud-cut" type="range" min="260" max="9000" step="20" value="${p.cutoff}" data-param="cutoff">
+          </div>
+          <div class="ctl-row">
+            <label for="aud-dec">Envelope Decay</label><output data-out="decay">${p.decay.toFixed(2)} s</output>
+            <input id="aud-dec" type="range" min="0.18" max="4.2" step="0.04" value="${p.decay}" data-param="decay">
+          </div>
+          <div class="ctl-row">
+            <label for="aud-rev">Convolution Reverb</label><output data-out="reverb">${Math.round(p.reverb * 100)}%</output>
+            <input id="aud-rev" type="range" min="0" max="0.92" step="0.02" value="${p.reverb}" data-param="reverb">
+          </div>
+          <div class="ctl-row">
+            <label for="aud-bpm">Sequencer Tempo</label><output data-out="bpm">${Math.round(p.bpm)} BPM</output>
+            <input id="aud-bpm" type="range" min="52" max="168" step="1" value="${p.bpm}" data-param="bpm">
+          </div>
+          <div class="ctl-row">
+            <label for="aud-pulses">Euclidean Pulses</label><output data-out="pulses">${p.pulses}/${p.steps}</output>
+            <input id="aud-pulses" type="range" min="1" max="12" step="1" value="${p.pulses}" data-param="pulses">
+          </div>
+        </div>
+      `;
+    },
+    mount(host, controlsEl, preset, signal, shell) {
+      const p = PRESETS[preset] || PRESETS.glass;
+      const state = { ...p, chordMode: false, seqOn: false };
+      const slot = host.querySelector(".aud-root");
+      const shadow = slot.shadowRoot || slot.attachShadow({ mode: "open" });
+      shadow.innerHTML = `<style>:host{position:absolute;inset:0;display:block}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:pointer}</style><canvas></canvas>`;
+      const canvas = shadow.querySelector("canvas");
+      const ctx = canvas.getContext("2d");
+
+      const cells = [];
+      for (let r = -3; r <= 3; r++) {
+        for (let q = -3; q <= 3; q++) {
+          if (Math.abs(q + r) <= 3) {
+            const midi = 60 + q * 7 + r * 4;
+            const pc = ((midi % 12) + 12) % 12;
+            const oct = Math.floor(midi / 12) - 1;
+            cells.push({ q, r, midi, label: NAMES[pc] + oct, pc, energy: 0, x: 0, y: 0 });
+          }
+        }
+      }
+
+      let ac = null, masterGain = null, wetGain = null, delayWet = null;
+      let analyserL = null, analyserR = null, fftData = null, waveL = null, waveR = null;
+      let activeVoices = 0;
+      const ripples = [];
+
+      const ensureAudio = () => {
+        if (ac) {
+          if (ac.state === "suspended") ac.resume().catch(() => {});
+          return ac;
+        }
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return null;
+        ac = new Ctor();
+        const comp = ac.createDynamicsCompressor();
+        comp.threshold.value = -14;
+        comp.knee.value = 18;
+        comp.ratio.value = 6;
+
+        masterGain = ac.createGain();
+        masterGain.gain.value = 0.72;
+
+        const conv = ac.createConvolver();
+        conv.buffer = createImpulseResponse(ac, 2.7, 2.8);
+        wetGain = ac.createGain();
+        wetGain.gain.value = state.reverb;
+
+        const delayL = ac.createDelay(1.0);
+        const delayR = ac.createDelay(1.0);
+        delayL.delayTime.value = 0.28;
+        delayR.delayTime.value = 0.42;
+        const fbL = ac.createGain(), fbR = ac.createGain();
+        fbL.gain.value = 0.36; fbR.gain.value = 0.36;
+        const dFilt = ac.createBiquadFilter();
+        dFilt.type = "lowpass"; dFilt.frequency.value = 2600;
+        delayWet = ac.createGain();
+        delayWet.gain.value = state.delay;
+
+        const merger = ac.createChannelMerger(2);
+        delayL.connect(fbL); fbL.connect(dFilt); dFilt.connect(delayR);
+        delayR.connect(fbR); fbR.connect(delayL);
+        delayL.connect(merger, 0, 0);
+        delayR.connect(merger, 0, 1);
+        merger.connect(delayWet);
+
+        const splitter = ac.createChannelSplitter(2);
+        analyserL = ac.createAnalyser();
+        analyserR = ac.createAnalyser();
+        analyserL.fftSize = 256;
+        analyserR.fftSize = 256;
+        analyserL.smoothingTimeConstant = 0.82;
+        fftData = new Uint8Array(analyserL.frequencyBinCount);
+        waveL = new Float32Array(analyserL.fftSize);
+        waveR = new Float32Array(analyserR.fftSize);
+
+        masterGain.connect(comp);
+        masterGain.connect(conv); conv.connect(wetGain); wetGain.connect(comp);
+        masterGain.connect(delayL); delayWet.connect(comp);
+        comp.connect(splitter);
+        splitter.connect(analyserL, 0);
+        splitter.connect(analyserR, 1);
+        comp.connect(ac.destination);
+        return ac;
+      };
+
+      const triggerNote = (midi, pan, cell) => {
+        const ctxA = ensureAudio();
+        if (!ctxA) return;
+        const now = ctxA.currentTime;
+        const shifted = midi + state.octave * 12;
+        const freq = midiToFreq(shifted);
+
+        const car = ctxA.createOscillator();
+        const sub = ctxA.createOscillator();
+        const mod = ctxA.createOscillator();
+        const modGain = ctxA.createGain();
+        const filt = ctxA.createBiquadFilter();
+        const env = ctxA.createGain();
+        const panner = ctxA.createStereoPanner();
+
+        car.type = state.wave;
+        car.frequency.setValueAtTime(freq, now);
+        sub.type = "sine";
+        sub.frequency.setValueAtTime(freq * 1.003, now);
+
+        mod.type = "sine";
+        mod.frequency.setValueAtTime(freq * state.ratio, now);
+        modGain.gain.setValueAtTime(freq * state.fm, now);
+        modGain.gain.exponentialRampToValueAtTime(Math.max(1, freq * state.fm * 0.12), now + Math.max(0.12, state.decay * 0.7));
+
+        filt.type = "lowpass";
+        filt.Q.value = 3.2;
+        filt.frequency.setValueAtTime(Math.min(14000, state.cutoff * 1.9), now);
+        filt.frequency.exponentialRampToValueAtTime(Math.max(160, state.cutoff * 0.55), now + state.decay);
+
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.19, now + 0.015);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + state.decay);
+
+        panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+
+        mod.connect(modGain);
+        modGain.connect(car.frequency);
+        car.connect(filt);
+        sub.connect(filt);
+        filt.connect(env);
+        env.connect(panner);
+        panner.connect(masterGain);
+
+        activeVoices++;
+        car.start(now); sub.start(now); mod.start(now);
+        const stopAt = now + state.decay + 0.06;
+        car.stop(stopAt); sub.stop(stopAt); mod.stop(stopAt);
+        car.onended = () => {
+          activeVoices = Math.max(0, activeVoices - 1);
+          car.disconnect(); sub.disconnect(); mod.disconnect();
+          modGain.disconnect(); filt.disconnect(); env.disconnect(); panner.disconnect();
+        };
+
+        if (cell) {
+          cell.energy = 1;
+          ripples.push({ x: cell.x, y: cell.y, r: 16, life: 1, hue: 120 + cell.pc * 18 });
+        }
+      };
+
+      const playCell = cell => {
+        const pan = cell.q / 3.5;
+        triggerNote(cell.midi, pan, cell);
+        if (state.chordMode) {
+          const n1 = cells.find(c => c.q === cell.q + 1 && c.r === cell.r);
+          const n2 = cells.find(c => c.q === cell.q && c.r === cell.r + 1);
+          triggerNote(cell.midi + 4, pan + 0.18, n2 || null);
+          triggerNote(cell.midi + 7, pan - 0.18, n1 || null);
+        }
+      };
+
+      let W = 800, H = 560, hexR = 32, cx = 360, cy = 240;
+      const layoutCells = () => {
+        const rect = slot.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = Math.max(300, rect.width);
+        H = Math.max(260, rect.height);
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cx = W * 0.43;
+        cy = H * 0.40;
+        hexR = Math.max(20, Math.min(36, Math.min(W * 0.048, H * 0.068)));
+        const s3 = Math.sqrt(3);
+        cells.forEach(c => {
+          c.x = cx + hexR * s3 * (c.q + c.r * 0.5);
+          c.y = cy + hexR * 1.5 * c.r;
+        });
+      };
+      layoutCells();
+      const ro = new ResizeObserver(layoutCells);
+      ro.observe(slot);
+
+      const hitCell = (mx, my) => {
+        let best = null, bd = hexR * 0.96;
+        for (let i = 0; i < cells.length; i++) {
+          const d = Math.hypot(cells[i].x - mx, cells[i].y - my);
+          if (d < bd) { bd = d; best = cells[i]; }
+        }
+        return best;
+      };
+
+      let pointerDown = false, lastHit = null;
+      const onPtr = (e, fresh) => {
+        const rect = canvas.getBoundingClientRect();
+        const cell = hitCell(e.clientX - rect.left, e.clientY - rect.top);
+        if (cell && (fresh || cell !== lastHit)) {
+          lastHit = cell;
+          playCell(cell);
+        }
+      };
+      canvas.addEventListener("pointerdown", e => { pointerDown = true; onPtr(e, true); }, { signal });
+      canvas.addEventListener("pointermove", e => { if (pointerDown) onPtr(e, false); }, { signal });
+      window.addEventListener("pointerup", () => { pointerDown = false; lastHit = null; }, { signal });
+
+      window.addEventListener("keydown", e => {
+        if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        const midi = KEY_MAP[e.key.toLowerCase()];
+        if (!midi) return;
+        const match = cells.find(c => c.midi === midi) || cells[Math.floor(cells.length / 2)];
+        triggerNote(midi, (midi - 66) / 14, match);
+      }, { signal });
+
+      let seqStep = 0;
+      let seqCursor = Math.floor(cells.length / 2);
+      let nextSeqMs = 0;
+      let raf = 0, telTick = 0;
+
+      const drawHex = (x, y, rad) => {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 6;
+          const px = x + Math.cos(a) * rad;
+          const py = y + Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      };
+
+      const frame = ts => {
+        if (signal.aborted) return;
+
+        if (state.seqOn && ts >= nextSeqMs) {
+          const stepDur = (60000 / state.bpm) / 4;
+          nextSeqMs = ts + stepDur;
+          const pat = euclidean(state.pulses, state.steps);
+          if (pat[seqStep % pat.length]) {
+            const cur = cells[seqCursor];
+            const neigh = cells.filter(c => Math.abs(c.q - cur.q) <= 1 && Math.abs(c.r - cur.r) <= 1 && Math.abs((c.q + c.r) - (cur.q + cur.r)) <= 1);
+            const pick = neigh[Math.floor(Math.random() * neigh.length)] || cur;
+            seqCursor = cells.indexOf(pick);
+            playCell(pick);
+          }
+          seqStep = (seqStep + 1) % state.steps;
+        }
+
+        const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.max(W, H) * 0.78);
+        bg.addColorStop(0, "#0a1612");
+        bg.addColorStop(1, "#04060a");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r += 3.2; rp.life -= 0.025;
+          if (rp.life <= 0) { ripples.splice(i, 1); continue; }
+          ctx.strokeStyle = `hsla(${rp.hue}, 88%, 68%, ${(rp.life * 0.45).toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        for (let i = 0; i < cells.length; i++) {
+          const c = cells[i];
+          c.energy *= 0.93;
+          const hue = 128 + c.pc * 17;
+          drawHex(c.x, c.y, hexR * 0.91);
+          ctx.fillStyle = `hsla(${hue}, ${42 + c.energy * 48}%, ${10 + c.energy * 36}%, ${(0.55 + c.energy * 0.42).toFixed(2)})`;
+          ctx.fill();
+          ctx.strokeStyle = `hsla(${hue}, 82%, ${52 + c.energy * 30}%, ${(0.24 + c.energy * 0.72).toFixed(2)})`;
+          ctx.lineWidth = 1 + c.energy * 1.6;
+          ctx.stroke();
+          ctx.fillStyle = `hsla(${hue}, 40%, ${72 + c.energy * 26}%, ${(0.62 + c.energy * 0.38).toFixed(2)})`;
+          ctx.font = `600 ${Math.round(hexR * 0.34)}px ui-monospace, monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(c.label, c.x, c.y);
+        }
+
+        const scopeW = Math.min(460, W - 40);
+        const scopeH = 88;
+        const sx = cx - scopeW * 0.5;
+        const sy = H - scopeH - 58;
+        ctx.fillStyle = "rgba(6, 9, 14, 0.78)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.1)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, scopeW, scopeH, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        const fftW = scopeW * 0.62;
+        if (analyserL && fftData && waveL && waveR) {
+          analyserL.getByteFrequencyData(fftData);
+          analyserL.getFloatTimeDomainData(waveL);
+          analyserR.getFloatTimeDomainData(waveR);
+          const bars = 40;
+          const bw = (fftW - 22) / bars;
+          for (let i = 0; i < bars; i++) {
+            const v = fftData[i] / 255;
+            const bh = Math.max(2, v * (scopeH - 20));
+            ctx.fillStyle = `hsla(${140 + i * 2.5}, 88%, ${48 + v * 32}%, ${0.4 + v * 0.55})`;
+            ctx.fillRect(sx + 12 + i * bw, sy + scopeH - 10 - bh, Math.max(1.5, bw - 2), bh);
+          }
+          const lx = sx + fftW + (scopeW - fftW) * 0.5;
+          const ly = sy + scopeH * 0.5;
+          const lr = Math.min(scopeH * 0.4, (scopeW - fftW) * 0.42);
+          ctx.strokeStyle = "rgba(110, 255, 196, 0.82)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          for (let i = 0; i < waveL.length; i += 2) {
+            const px = lx + waveL[i] * lr * 2.1;
+            const py = ly + waveR[i] * lr * 2.1;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "rgba(147, 154, 166, 0.78)";
+          ctx.font = "500 11px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("CLICK ANY HEX CELL OR PRESS A–L TO ENGAGE WEB AUDIO", sx + scopeW * 0.5, sy + scopeH * 0.5);
+        }
+
+        if (ts - telTick > 180) {
+          telTick = ts;
+          shell.setTelemetry([
+            ["Audio", ac ? ac.state : "armed"],
+            ["Voices", String(activeVoices)],
+            ["Pattern", `E(${Math.round(state.pulses)},${Math.round(state.steps)})`],
+            ["Rate", ac ? (ac.sampleRate / 1000).toFixed(1) + "kHz" : "48.0kHz"]
+          ]);
+        }
+        raf = requestAnimationFrame(frame);
+      };
+      raf = requestAnimationFrame(frame);
+
+      const bindControls = root => {
+        if (!root) return;
+        root.querySelectorAll("input[data-param]").forEach(inp => {
+          inp.oninput = () => {
+            const k = inp.dataset.param;
+            state[k] = parseFloat(inp.value);
+            if (k === "reverb" && wetGain) wetGain.gain.value = state.reverb;
+            const out = root.querySelector(`output[data-out="${k}"]`);
+            if (out) {
+              out.textContent = k === "cutoff" ? Math.round(state[k]) + " Hz"
+                : k === "decay" ? state[k].toFixed(2) + " s"
+                : k === "reverb" ? Math.round(state[k] * 100) + "%"
+                : k === "bpm" ? Math.round(state[k]) + " BPM"
+                : k === "pulses" ? `${Math.round(state[k])}/${Math.round(state.steps)}`
+                : state[k].toFixed(2);
+            }
+          };
+        });
+        const seqBtn = root.querySelector("button[data-seq-toggle]");
+        if (seqBtn) {
+          seqBtn.classList.toggle("active", state.seqOn);
+          seqBtn.textContent = state.seqOn ? "Stop Euclidean" : "Start Euclidean";
+          seqBtn.onclick = () => {
+            ensureAudio();
+            state.seqOn = !state.seqOn;
+            nextSeqMs = performance.now();
+            seqBtn.classList.toggle("active", state.seqOn);
+            seqBtn.textContent = state.seqOn ? "Stop Euclidean" : "Start Euclidean";
+          };
+        }
+        const chBtn = root.querySelector("button[data-chord-toggle]");
+        if (chBtn) {
+          chBtn.classList.toggle("active", state.chordMode);
+          chBtn.onclick = () => {
+            state.chordMode = !state.chordMode;
+            chBtn.classList.toggle("active", state.chordMode);
+          };
+        }
+      };
+
+      const applyPreset = (name, root) => {
+        const np = PRESETS[name];
+        if (!np) return;
+        Object.assign(state, np);
+        if (wetGain) wetGain.gain.value = state.reverb;
+        if (delayWet) delayWet.gain.value = state.delay;
+        bindControls(root);
+      };
+
+      bindControls(controlsEl);
+      return {
+        bindControls,
+        applyPreset,
+        cleanup() {
+          cancelAnimationFrame(raf);
+          ro.disconnect();
+          state.seqOn = false;
+          if (ac) {
+            try { ac.close(); } catch (_) {}
+            ac = null;
+          }
+        }
+      };
+    }
+  });
+})();
+</script>
+</body>
+</html>
